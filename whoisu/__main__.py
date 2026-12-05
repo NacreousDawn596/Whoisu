@@ -31,7 +31,7 @@ def build_parser() -> argparse.ArgumentParser:
     video = subparsers.add_parser("video", help="Analyze a video file.")
     video.add_argument("input", help="Input video path.")
     video.add_argument("-o", "--output", default="whoisu-output.mp4")
-    video.add_argument("--no-preview", action="store_true")
+    video.add_argument("--preview", action="store_true", help="Show the processed frames in a window.")
     add_common(video)
 
     camera = subparsers.add_parser("camera", help="Analyze a webcam / camera stream.")
@@ -62,7 +62,7 @@ def main() -> int:
                 cv2.destroyAllWindows()
         else:
             source = args.input if args.command == "video" else args.device
-            preview = not getattr(args, "no_preview", False)
+            preview = args.preview if args.command == "video" else not args.no_preview
             count = process_stream(
                 source, args.output, args.min_area, args.max_detections,
                 args.similarity, not args.no_links, preview,
