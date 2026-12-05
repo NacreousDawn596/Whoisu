@@ -1,5 +1,4 @@
-"""Small centroid tracker to keep labels stable between video frames."""
-
+"""Centroid tracker with class-aware association for video frames."""
 from __future__ import annotations
 
 import math
@@ -14,14 +13,14 @@ class CentroidTracker:
         self.previous: list[tuple[int, tuple[int, int], str]] = []
 
     def update(self, detections: list[Detection]) -> None:
-        available = set(range(len(self.previous)))
         candidates: list[tuple[float, int, int]] = []
-
         for current_index, detection in enumerate(detections):
             for previous_index, (object_id, center, family) in enumerate(self.previous):
+                # Don't transfer an ID from a car to a person just because their
+                # centroids happen to be nearby.
+                if detection.family != family:
+                    continue
                 distance = math.dist(detection.center, center)
-                # A family mismatch is allowed: perspective and partial views
-                # can change a contour's rough geometric label between frames.
                 candidates.append((distance, current_index, previous_index))
 
         assigned_current: set[int] = set()
