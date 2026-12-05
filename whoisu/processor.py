@@ -9,6 +9,7 @@ from .detection import extract_objects
 from .overlay import render_overlay
 from .tracking import CentroidTracker
 from .yolo import YOLOONNXDetector
+from .open_vocabulary import GroundingDINODetector
 
 
 def _build_detector(
@@ -17,20 +18,39 @@ def _build_detector(
     min_area: float,
     max_detections: int,
     confidence_threshold: float,
+    prompt_file: str | Path | None = None,
+    text_threshold: float = 0.25,
 ):
     if backend == "shapes":
-        if model_path is not None:
-            raise ValueError("--model is only valid with --backend yolo")
+        if model_path is not None or prompt_file is not None:
+            raise ValueError("--model and --prompts-file are not used by the shapes backend")
         return lambda frame: extract_objects(frame, min_area, max_detections)
+
     if backend == "yolo":
         if model_path is None:
             raise ValueError("--backend yolo requires --model path/to/model.onnx")
+        if prompt_file is not None:
+            raise ValueError("--prompts-file is only valid with --backend grounding-dino")
         detector = YOLOONNXDetector(
             model_path,
             confidence_threshold=confidence_threshold,
             max_detections=max_detections,
         )
         return detector.detect
+
+    if backend == "grounding-dino":
+        if model_path is not None and prompt_file is None:
+            # --model is the local directory or Hugging Face model ID in this mode.
+            pass
+        detector = GroundingDINODetector(
+            model_id=str(model_path or "IDEA-Research/grounding-dino-tiny"),
+            prompt_file=prompt_file,
+            box_threshold=confidence_threshold,
+            text_threshold=text_threshold,
+            max_detections=max_detections,
+        )
+        return detector.detect
+
     raise ValueError(f"Unknown detection backend: {backend}")
 
 
@@ -44,13 +64,16 @@ def process_image(
     backend: str = "shapes",
     model_path: str | Path | None = None,
     confidence_threshold: float = 0.25,
+    prompt_file: str | Path | None = None,
+    text_threshold: float = 0.25,
 ) -> int:
     frame = cv2.imread(str(source), cv2.IMREAD_COLOR)
     if frame is None:
         raise ValueError(f"Could not read image: {source}")
 
     detect = _build_detector(
-        backend, model_path, min_area, max_detections, confidence_threshold
+        backend, model_path, min_area, max_detections, confidence_threshold,
+        prompt_file, text_threshold,
     )
     detections = detect(frame)
     for object_id, detection in enumerate(detections, start=1):
@@ -75,6 +98,8 @@ def process_stream(
     backend: str = "shapes",
     model_path: str | Path | None = None,
     confidence_threshold: float = 0.25,
+    prompt_file: str | Path | None = None,
+    text_threshold: float = 0.25,
 ) -> int:
     """Process a video file or camera index one frame at a time."""
     capture = cv2.VideoCapture(source)
@@ -82,7 +107,8 @@ def process_stream(
         raise ValueError(f"Could not open video source: {source}")
 
     detect = _build_detector(
-        backend, model_path, min_area, max_detections, confidence_threshold
+        backend, model_path, min_area, max_detections, confidence_threshold,
+        prompt_file, text_threshold,
     )
     writer = None
     frame_count = 0
@@ -96,7 +122,6 @@ def process_stream(
             ok, frame = capture.read()
             if not ok:
                 break
-
             detections = detect(frame)
             tracker.update(detections)
             annotated = render_overlay(
