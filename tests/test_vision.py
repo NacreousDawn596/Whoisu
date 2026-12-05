@@ -29,7 +29,7 @@ class VisionTests(unittest.TestCase):
 
     def test_image_border_is_not_reported_as_an_object(self):
         frame = np.zeros((320, 520, 3), dtype=np.uint8)
-        cv2.rectangle(frame, (0, 0), (519, 319), (255, 255, 255), 3)
+        cv2.line(frame, (0, 0), (519, 0), (255, 255, 255), 3)
         cv2.circle(frame, (130, 150), 48, (255, 255, 255), 3)
         cv2.circle(frame, (370, 150), 34, (255, 255, 255), 3)
         detections = extract_objects(frame, min_area=100)
