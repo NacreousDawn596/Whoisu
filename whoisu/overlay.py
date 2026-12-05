@@ -202,7 +202,7 @@ def render_overlay(
                     cv2.FONT_HERSHEY_PLAIN, 1.15, RED, 1, cv2.LINE_AA)
         cv2.putText(output, f"OBJECTS: {len(detections):03d}", (22, 53),
                     cv2.FONT_HERSHEY_PLAIN, 0.92, WHITE, 1, cv2.LINE_AA)
-        cv2.putText(output, f"UNIQUE: {unique_count:02d}  REPEATED GROUPS: {repeated_count:02d}",
+        cv2.putText(output, f"SINGLES: {unique_count:02d}  REPEATED GROUPS: {repeated_count:02d}",
                     (22, 70), cv2.FONT_HERSHEY_PLAIN, 0.82, WHITE, 1, cv2.LINE_AA)
         cv2.putText(output, f"LINKS: {len(links):02d}", (22, 83),
                     cv2.FONT_HERSHEY_PLAIN, 0.75, WHITE, 1, cv2.LINE_AA)
