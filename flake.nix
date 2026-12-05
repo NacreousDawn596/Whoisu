@@ -1,5 +1,5 @@
 {
-  description = "WHOISU - aesthetic contour-based object detection";
+  description = "WHOISU - geometric and open-vocabulary scene analysis";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
@@ -15,17 +15,34 @@
             ps.numpy
             ps.opencv4
           ]);
+          openVocabularyPython = pkgs.python312.withPackages (ps: [
+            ps.numpy
+            ps.opencv4
+            ps.torch
+            ps.transformers
+            ps.safetensors
+            ps.pillow
+          ]);
+          commonPackages = [
+            pkgs.ffmpeg
+            pkgs.pkg-config
+          ];
         in {
           default = pkgs.mkShell {
-            packages = [
-              python
-              pkgs.ffmpeg
-              pkgs.pkg-config
-            ];
+            packages = [ python ] ++ commonPackages;
             shellHook = ''
               export PYTHONPATH="$PWD''${PYTHONPATH:+:$PYTHONPATH}"
               echo "WHOISU development shell ready"
               echo "Run: python -m whoisu --help"
+            '';
+          };
+
+          open-vocabulary = pkgs.mkShell {
+            packages = [ openVocabularyPython ] ++ commonPackages;
+            shellHook = ''
+              export PYTHONPATH="$PWD''${PYTHONPATH:+:$PYTHONPATH}"
+              echo "WHOISU open-vocabulary shell ready (PyTorch CPU build)"
+              echo "Run: python -m whoisu image input.jpg --backend grounding-dino"
             '';
           };
         });
