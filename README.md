@@ -25,7 +25,7 @@ Export a YOLOv8n COCO model to ONNX once (the exported model is not committed to
 ```bash
 python -m venv .export-env
 source .export-env/bin/activate
-pip install ultralytics
+pip install -r requirements-export.txt
 yolo export model=yolov8n.pt format=onnx imgsz=640
 ```
 
