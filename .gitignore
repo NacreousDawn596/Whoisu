@@ -10,3 +10,4 @@ build/
 *.egg-info/
 output/
 whoisu-output.*
+\n# Exported ML weights are kept out of source control.\n.export-env/\nmodels/\n*.onnx\n*.pt\n
