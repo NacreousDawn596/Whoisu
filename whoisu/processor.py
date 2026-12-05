@@ -1,5 +1,4 @@
 """Image and sequential video processing."""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -9,6 +8,30 @@ import cv2
 from .detection import extract_objects
 from .overlay import render_overlay
 from .tracking import CentroidTracker
+from .yolo import YOLOONNXDetector
+
+
+def _build_detector(
+    backend: str,
+    model_path: str | Path | None,
+    min_area: float,
+    max_detections: int,
+    confidence_threshold: float,
+):
+    if backend == "shapes":
+        if model_path is not None:
+            raise ValueError("--model is only valid with --backend yolo")
+        return lambda frame: extract_objects(frame, min_area, max_detections)
+    if backend == "yolo":
+        if model_path is None:
+            raise ValueError("--backend yolo requires --model path/to/model.onnx")
+        detector = YOLOONNXDetector(
+            model_path,
+            confidence_threshold=confidence_threshold,
+            max_detections=max_detections,
+        )
+        return detector.detect
+    raise ValueError(f"Unknown detection backend: {backend}")
 
 
 def process_image(
@@ -18,12 +41,18 @@ def process_image(
     max_detections: int = 80,
     similarity_threshold: float = 0.22,
     show_links: bool = True,
+    backend: str = "shapes",
+    model_path: str | Path | None = None,
+    confidence_threshold: float = 0.25,
 ) -> int:
     frame = cv2.imread(str(source), cv2.IMREAD_COLOR)
     if frame is None:
         raise ValueError(f"Could not read image: {source}")
 
-    detections = extract_objects(frame, min_area, max_detections)
+    detect = _build_detector(
+        backend, model_path, min_area, max_detections, confidence_threshold
+    )
+    detections = detect(frame)
     for object_id, detection in enumerate(detections, start=1):
         detection.object_id = object_id
     annotated = render_overlay(frame, detections, similarity_threshold, show_links)
@@ -43,12 +72,18 @@ def process_stream(
     similarity_threshold: float = 0.22,
     show_links: bool = True,
     preview: bool = True,
+    backend: str = "shapes",
+    model_path: str | Path | None = None,
+    confidence_threshold: float = 0.25,
 ) -> int:
     """Process a video file or camera index one frame at a time."""
     capture = cv2.VideoCapture(source)
     if not capture.isOpened():
         raise ValueError(f"Could not open video source: {source}")
 
+    detect = _build_detector(
+        backend, model_path, min_area, max_detections, confidence_threshold
+    )
     writer = None
     frame_count = 0
     tracker = CentroidTracker()
@@ -62,7 +97,7 @@ def process_stream(
             if not ok:
                 break
 
-            detections = extract_objects(frame, min_area, max_detections)
+            detections = detect(frame)
             tracker.update(detections)
             annotated = render_overlay(
                 frame, detections, similarity_threshold, show_links
@@ -85,7 +120,6 @@ def process_stream(
                 cv2.imshow("WHOISU // VISION", annotated)
                 if cv2.waitKey(1) & 0xFF == ord("q"):
                     break
-
             frame_count += 1
     finally:
         capture.release()
