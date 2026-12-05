@@ -1,0 +1,6 @@
+# Optional open-vocabulary inference (Grounding DINO).
+# PyTorch may need a platform-specific wheel on NixOS; see README.md.
+torch>=2.2
+transformers>=4.46
+safetensors>=0.4
+Pillow>=10.0
