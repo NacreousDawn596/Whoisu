@@ -105,7 +105,7 @@ class GroundingDINODetector:
 
         self.torch = torch
         self.prompts = load_prompts(prompt_file)
-        self.prompt_text = " . ".join(self.prompts) + " ."
+        self.text_labels = [self.prompts]
         self.box_threshold = box_threshold
         self.text_threshold = text_threshold
         self.max_detections = max_detections
@@ -133,7 +133,7 @@ class GroundingDINODetector:
         image = Image.fromarray(rgb)
         inputs = self.processor(
             images=image,
-            text=self.prompt_text,
+            text=self.text_labels,
             return_tensors="pt",
         )
         inputs = {
