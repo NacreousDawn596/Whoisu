@@ -40,8 +40,6 @@ This is a fixed-vocabulary detector. It cannot be prompted to discover arbitrary
 
 ### 3. Open-vocabulary scene scan (Grounding DINO)
 
-<badge color="success">Recommended for varied scenes</badge>
-
 This mode accepts text prompts instead of being restricted to the COCO class list. It can look for things such as advertising panels, billboards, digital displays, posters, shop signs, windows, kiosks, control panels, street furniture, unusual fixtures, and objects you add yourself.
 
 Grounding DINO's text-conditioned detector supports open-set categories and referring expressions; the default model is the small `IDEA-Research/grounding-dino-tiny` checkpoint. See the model card and its Apache-2.0 licence before redistributing weights.
@@ -88,7 +86,7 @@ python -m whoisu image input.jpg -o output.png \
   --confidence 0.30 --text-threshold 0.25 --preview
 ```
 
-The default urban vocabulary lives in `prompts/urban-scene.txt`. It's meant to be edited: add obscure, local, or scene-specific things you want WHOISU to pay attention to.
+The default urban vocabulary lives in `prompts/urban-scene.txt`. A second `prompts/curiosity.txt` vocabulary deliberately adds less common street fixtures and details. Both files are meant to be edited: add obscure, local, or scene-specific things you want WHOISU to pay attention to.
 
 ## Occurrence and curiosity annotations
 
