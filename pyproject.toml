@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "whoisu"
 version = "0.1.0"
-description = "Aesthetic contour-based object detection for images and video streams"
+description = "Aesthetic geometric and YOLO object detection for images and video streams"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [

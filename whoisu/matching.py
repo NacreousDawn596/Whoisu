@@ -1,4 +1,4 @@
-"""Contour similarity graph construction."""
+"""Similarity links between detections of the same family."""
 
 from __future__ import annotations
 
@@ -21,15 +21,18 @@ class SimilarityLink:
 def compare_objects(
     detections: list[Detection], threshold: float = 0.22
 ) -> list[SimilarityLink]:
-    """Return pairs whose contour shapes are sufficiently similar.
+    """Connect only members of the same family using Hu-moment shape distance.
 
-    OpenCV's I1 Hu-moment distance is lower for more similar contours.
-    The displayed score is a visual indicator, not a calibrated probability.
+    For the YOLO backend, each detection contour represents its bounding-box
+    silhouette, so links also reflect broadly similar object proportions.
+    Scores are visual indicators, not calibrated probabilities.
     """
     links: list[SimilarityLink] = []
     for first in range(len(detections)):
         for second in range(first + 1, len(detections)):
             a, b = detections[first], detections[second]
+            if a.family != b.family:
+                continue
             distance = float(
                 cv2.matchShapes(a.contour, b.contour, cv2.CONTOURS_MATCH_I1, 0.0)
             )
