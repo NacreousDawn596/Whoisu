@@ -27,6 +27,7 @@
             ps.numpy
             ps.opencv4
             ps.torch
+            ps.torchvision
             ps.pillow
           ]);
           commonPackages = [
