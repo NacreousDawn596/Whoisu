@@ -256,6 +256,54 @@ class VisionTests(unittest.TestCase):
         lowered = [item.lower() for item in prompts]
         self.assertEqual(len(lowered), len(set(lowered)))
 
+    def test_machine_vision_hud_is_visible_on_dense_scene(self):
+        frame = np.full((576, 1024, 3), 24, dtype=np.uint8)
+        contour = np.array(
+            [[[0, 0]], [[49, 0]], [[49, 29]], [[0, 29]]],
+            dtype=np.int32,
+        )
+        families = ["PERSON", "PANEL", "DISPLAY", "CAMERA", "SIGN", "CAR"]
+        detections = []
+        for index in range(78):
+            x = 24 + (index % 13) * 74
+            y = 135 + (index // 13) * 62
+            family = families[index % len(families)]
+            detections.append(
+                Detection(
+                    contour.copy(),
+                    (x, y, 50, 30),
+                    (x + 25, y + 15),
+                    1500,
+                    family,
+                    object_id=index + 1,
+                    confidence=0.60 + (index % 4) * 0.08,
+                )
+            )
+
+        rendered = render_overlay(
+            frame, detections, profile="BALANCED",
+            max_labels=8, max_visible_boxes=90,
+        )
+        self.assertEqual(rendered.shape, frame.shape)
+        self.assertFalse(np.array_equal(rendered, frame))
+        # A denser HUD should affect a meaningful number of pixels without
+        # changing the original input frame.
+        self.assertGreater(np.count_nonzero(rendered != frame), 2500)
+        self.assertTrue(np.all(frame == 24))
+
+    def test_machine_vision_hud_supports_small_frame(self):
+        frame = np.zeros((180, 320, 3), dtype=np.uint8)
+        contour = np.array(
+            [[[0, 0]], [[29, 0]], [[29, 19]], [[0, 19]]],
+            dtype=np.int32,
+        )
+        detection = Detection(
+            contour, (130, 70, 30, 20), (145, 80), 600,
+            "CAMERA", object_id=1, confidence=0.9,
+        )
+        rendered = render_overlay(frame, [detection], profile="FAST")
+        self.assertEqual(rendered.shape, frame.shape)
+
 
 if __name__ == "__main__":
     unittest.main()
