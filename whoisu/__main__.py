@@ -16,19 +16,19 @@ def build_parser() -> argparse.ArgumentParser:
 
     def add_common(command_parser: argparse.ArgumentParser) -> None:
         command_parser.add_argument(
-            "--backend", choices=("shapes", "yolo", "grounding-dino"),
+            "--backend", choices=("shapes", "yolo", "yolo-world", "grounding-dino"),
             default="shapes",
             help="Geometric contours, fixed COCO classes, or open-vocabulary prompts.",
         )
         command_parser.add_argument(
             "--model",
-            help="YOLO ONNX path, or Grounding DINO model ID/local directory.",
+            help="YOLO ONNX path, YOLO-World checkpoint, or Grounding DINO model ID.",
         )
         command_parser.add_argument(
             "--prompts-file",
             help="Text file with one open-vocabulary object prompt per line.",
         )
-        command_parser.add_argument("--confidence", type=float, default=0.25,
+        command_parser.add_argument("--confidence", type=float, default=0.18,
                                     help="YOLO confidence or Grounding DINO box threshold.")
         command_parser.add_argument("--text-threshold", type=float, default=0.20,
                                     help="Grounding DINO text threshold.")
@@ -47,6 +47,10 @@ def build_parser() -> argparse.ArgumentParser:
         command_parser.add_argument("--similarity", type=float, default=0.22,
                                     help="Maximum box aspect-ratio distance for similarity links; lower is stricter.")
         command_parser.add_argument("--no-links", action="store_true")
+        command_parser.add_argument(
+            "--timings", action="store_true",
+            help="Print model setup, detection, rendering, and total timings.",
+        )
 
     image = subparsers.add_parser("image", help="Analyze one image.")
     image.add_argument("input", help="Input image path.")
@@ -81,6 +85,7 @@ def _processing_options(args: argparse.Namespace) -> dict:
         "max_detections": args.max_detections,
         "prompt_batch_size": args.prompt_batch_size,
         "scan_profile": args.scan_profile,
+        "timings": args.timings,
         "similarity_threshold": args.similarity,
         "show_links": not args.no_links,
         "backend": args.backend,
