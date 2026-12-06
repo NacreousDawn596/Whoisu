@@ -39,6 +39,11 @@ def build_parser() -> argparse.ArgumentParser:
             "--prompt-batch-size", type=int, default=64,
             help="Maximum open-vocabulary phrases per model pass.",
         )
+        command_parser.add_argument(
+            "--scan-profile", choices=("fast", "balanced", "deep"),
+            default="fast",
+            help="Fast samples the vocabulary; balanced broadens it; deep scans every prompt.",
+        )
         command_parser.add_argument("--similarity", type=float, default=0.22,
                                     help="Maximum cv2.matchShapes distance; lower is stricter.")
         command_parser.add_argument("--no-links", action="store_true")
@@ -54,6 +59,8 @@ def build_parser() -> argparse.ArgumentParser:
     video.add_argument("-o", "--output", default="whoisu-output.mp4")
     video.add_argument("--preview", action="store_true",
                        help="Show processed frames in a window.")
+    video.add_argument("--detect-every", type=int, default=3,
+                       help="Run the full detector every N frames; optical flow tracks between scans.")
     add_common(video)
 
     camera = subparsers.add_parser("camera", help="Analyze a webcam / camera stream.")
@@ -61,6 +68,8 @@ def build_parser() -> argparse.ArgumentParser:
     camera.add_argument("-o", "--output", default=None,
                         help="Optional path for recording the annotated stream.")
     camera.add_argument("--no-preview", action="store_true")
+    camera.add_argument("--detect-every", type=int, default=3,
+                        help="Run the full detector every N frames; optical flow tracks between scans.")
     add_common(camera)
 
     return parser
@@ -71,6 +80,7 @@ def _processing_options(args: argparse.Namespace) -> dict:
         "min_area": args.min_area,
         "max_detections": args.max_detections,
         "prompt_batch_size": args.prompt_batch_size,
+        "scan_profile": args.scan_profile,
         "similarity_threshold": args.similarity,
         "show_links": not args.no_links,
         "backend": args.backend,
@@ -98,7 +108,8 @@ def main() -> int:
             source = args.input if args.command == "video" else args.device
             preview = args.preview if args.command == "video" else not args.no_preview
             count = process_stream(
-                source, args.output, preview=preview, **options
+                source, args.output, preview=preview,
+                detect_every=args.detect_every, **options
             )
             print(f"WHOISU: processed {count} frames")
         return 0
