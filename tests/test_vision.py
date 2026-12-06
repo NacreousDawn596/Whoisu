@@ -235,6 +235,49 @@ class VisionTests(unittest.TestCase):
         self.assertEqual(len(first), 1)
         self.assertEqual(second, [])
 
+    def test_rich_hud_handles_many_detections(self):
+        frame = np.zeros((576, 1024, 3), dtype=np.uint8)
+        contour = np.array(
+            [[[0, 0]], [[49, 0]], [[49, 29]], [[0, 29]]],
+            dtype=np.int32,
+        )
+        detections = []
+        families = ["WINDOW", "PANEL", "SIGN", "CAMERA", "PERSON"]
+        for index in range(78):
+            x = 20 + (index % 13) * 74
+            y = 120 + (index // 13) * 62
+            family = families[index % len(families)]
+            detections.append(
+                Detection(
+                    contour.copy(),
+                    (x, y, 50, 30),
+                    (x + 25, y + 15),
+                    1500,
+                    family,
+                    object_id=index + 1,
+                    confidence=0.55 + (index % 4) * 0.1,
+                )
+            )
+        rendered = render_overlay(frame, detections, profile="BALANCED")
+        self.assertEqual(rendered.shape, frame.shape)
+        self.assertFalse(np.array_equal(rendered, frame))
+
+    def test_rich_hud_can_render_without_labels_or_links(self):
+        frame = np.zeros((320, 640, 3), dtype=np.uint8)
+        contour = np.array(
+            [[[0, 0]], [[35, 0]], [[35, 22]], [[0, 22]]],
+            dtype=np.int32,
+        )
+        detection = Detection(
+            contour, (240, 130, 36, 23), (258, 141), 828,
+            "DISPLAY", object_id=1, confidence=0.9,
+        )
+        rendered = render_overlay(
+            frame, [detection], show_links=False, max_labels=0
+        )
+        self.assertEqual(rendered.shape, frame.shape)
+        self.assertGreater(int(np.count_nonzero(rendered)), 0)
+
 
 if __name__ == "__main__":
     unittest.main()
