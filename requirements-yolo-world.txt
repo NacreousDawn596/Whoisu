@@ -1,0 +1,3 @@
+# Optional fast open-vocabulary inference backend.
+# Uses Ultralytics YOLO-World; PyTorch is supplied by the Nix open-vocabulary shell.
+ultralytics>=8.3.0
