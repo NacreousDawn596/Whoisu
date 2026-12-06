@@ -20,7 +20,7 @@ def _build_detector(
     confidence_threshold: float,
     prompt_file: str | Path | None = None,
     text_threshold: float = 0.20,
-    prompt_batch_size: int = 24,
+    prompt_batch_size: int = 64,
 ):
     if backend == "shapes":
         if model_path is not None or prompt_file is not None:
@@ -68,7 +68,7 @@ def process_image(
     confidence_threshold: float = 0.25,
     prompt_file: str | Path | None = None,
     text_threshold: float = 0.20,
-    prompt_batch_size: int = 24,
+    prompt_batch_size: int = 64,
 ) -> int:
     frame = cv2.imread(str(source), cv2.IMREAD_COLOR)
     if frame is None:
@@ -103,7 +103,7 @@ def process_stream(
     confidence_threshold: float = 0.25,
     prompt_file: str | Path | None = None,
     text_threshold: float = 0.20,
-    prompt_batch_size: int = 24,
+    prompt_batch_size: int = 64,
 ) -> int:
     """Process a video file or camera index one frame at a time."""
     capture = cv2.VideoCapture(source)
