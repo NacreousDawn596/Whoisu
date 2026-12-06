@@ -10,20 +10,31 @@ from .processor import process_image, process_stream
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="whoisu",
-        description="Aesthetic contour detection for images and video streams.",
+        description="Aesthetic object and scene analysis for images and video.",
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     def add_common(command_parser: argparse.ArgumentParser) -> None:
-        command_parser.add_argument("--backend", choices=("shapes", "yolo"),
-                                    default="shapes",
-                                    help="Geometric contours or semantic YOLO objects.")
-        command_parser.add_argument("--model", help="YOLOv8 COCO ONNX model (required for --backend yolo).")
-        command_parser.add_argument("--confidence", type=float, default=0.25,
-                                    help="YOLO confidence threshold.")
+        command_parser.add_argument(
+            "--backend", choices=("shapes", "yolo", "grounding-dino"),
+            default="shapes",
+            help="Geometric contours, fixed COCO classes, or open-vocabulary prompts.",
+        )
+        command_parser.add_argument(
+            "--model",
+            help="YOLO ONNX path, or Grounding DINO model ID/local directory.",
+        )
+        command_parser.add_argument(
+            "--prompts-file",
+            help="Text file with one open-vocabulary object prompt per line.",
+        )
+        command_parser.add_argument("--confidence", type=float, default=0.30,
+                                    help="YOLO confidence or Grounding DINO box threshold.")
+        command_parser.add_argument("--text-threshold", type=float, default=0.25,
+                                    help="Grounding DINO text threshold.")
         command_parser.add_argument("--min-area", type=float, default=180.0,
                                     help="Minimum contour area (shapes backend only).")
-        command_parser.add_argument("--max-detections", type=int, default=80)
+        command_parser.add_argument("--max-detections", type=int, default=60)
         command_parser.add_argument("--similarity", type=float, default=0.22,
                                     help="Maximum cv2.matchShapes distance; lower is stricter.")
         command_parser.add_argument("--no-links", action="store_true")
@@ -51,15 +62,26 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _processing_options(args: argparse.Namespace) -> dict:
+    return {
+        "min_area": args.min_area,
+        "max_detections": args.max_detections,
+        "similarity_threshold": args.similarity,
+        "show_links": not args.no_links,
+        "backend": args.backend,
+        "model_path": args.model,
+        "confidence_threshold": args.confidence,
+        "prompt_file": args.prompts_file,
+        "text_threshold": args.text_threshold,
+    }
+
+
 def main() -> int:
     args = build_parser().parse_args()
     try:
+        options = _processing_options(args)
         if args.command == "image":
-            count = process_image(
-                args.input, args.output, args.min_area, args.max_detections,
-                args.similarity, not args.no_links, args.backend, args.model,
-                args.confidence,
-            )
+            count = process_image(args.input, args.output, **options)
             print(f"WHOISU: detected {count} objects -> {args.output}")
             if args.preview:
                 import cv2
@@ -71,13 +93,11 @@ def main() -> int:
             source = args.input if args.command == "video" else args.device
             preview = args.preview if args.command == "video" else not args.no_preview
             count = process_stream(
-                source, args.output, args.min_area, args.max_detections,
-                args.similarity, not args.no_links, preview, args.backend,
-                args.model, args.confidence,
+                source, args.output, preview=preview, **options
             )
             print(f"WHOISU: processed {count} frames")
         return 0
-    except (ValueError, OSError, RuntimeError) as error:
+    except (ValueError, OSError, RuntimeError, ImportError) as error:
         print(f"whoisu: error: {error}", file=sys.stderr)
         return 1
 

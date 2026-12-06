@@ -1,4 +1,6 @@
+import tempfile
 import unittest
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -6,6 +8,7 @@ import numpy as np
 from whoisu.detection import Detection, classify_shape, extract_objects
 from whoisu.matching import compare_objects
 from whoisu.overlay import render_overlay
+from whoisu.open_vocabulary import DEFAULT_PROMPTS, load_prompts, normalize_label
 from whoisu.yolo import COCO_CLASSES
 
 
@@ -68,6 +71,31 @@ class VisionTests(unittest.TestCase):
         rendered = render_overlay(frame, detections)
         self.assertTrue(np.array_equal(frame, original))
         self.assertEqual(rendered.shape, frame.shape)
+
+    def test_open_vocabulary_includes_panels_and_signage(self):
+        lowered = {prompt.lower() for prompt in DEFAULT_PROMPTS}
+        self.assertIn("advertising panel", lowered)
+        self.assertIn("digital display", lowered)
+        self.assertIn("window", lowered)
+        self.assertIn("kiosk", lowered)
+
+    def test_prompt_aliases_group_related_terms(self):
+        self.assertEqual(normalize_label("advertising panel"), "BILLBOARD")
+        self.assertEqual(normalize_label("billboard"), "BILLBOARD")
+        self.assertEqual(normalize_label("wall-mounted panel"), "PANEL")
+        self.assertEqual(normalize_label("digital display"), "DISPLAY")
+
+    def test_custom_prompt_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            prompt_file = Path(directory) / "prompts.txt"
+            prompt_file.write_text(
+                "# my scene\ncontrol panel\nsecurity camera # fixed\n\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                load_prompts(prompt_file),
+                ["control panel", "security camera"],
+            )
 
     def test_coco_model_has_expected_classes(self):
         self.assertEqual(len(COCO_CLASSES), 80)

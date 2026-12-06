@@ -1,0 +1,49 @@
+# WHOISU starter vocabulary for street, retail, and city scenes.
+# Add or remove any phrase; Grounding DINO uses one phrase per line.
+person
+car
+bus
+truck
+bicycle
+motorcycle
+traffic light
+traffic sign
+street sign
+billboard
+advertising panel
+digital display
+screen
+poster
+shop sign
+information board
+window
+glass facade
+door
+storefront
+kiosk
+awning
+security camera
+street lamp
+bench
+trash can
+planter
+bollard
+fire hydrant
+backpack
+handbag
+suitcase
+umbrella
+sculpture
+statue
+flag
+antenna
+vending machine
+bus stop shelter
+street barrier
+fence
+flower pot
+speaker
+electrical control panel
+wall-mounted panel
+building entrance
+street furniture

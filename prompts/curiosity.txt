@@ -1,0 +1,48 @@
+# Extra discovery vocabulary for less-obvious street and architectural details.
+# Use this instead of, or alongside, urban-scene.txt by copying/combining terms.
+panel
+control panel
+electrical panel
+utility cabinet
+electrical cabinet
+junction box
+utility box
+traffic control cabinet
+advertising panel
+digital display
+menu board
+signboard
+information kiosk
+ticket machine
+vending machine
+security camera
+surveillance camera
+sensor
+street sensor
+speaker
+public address speaker
+satellite dish
+roof antenna
+air conditioning unit
+ventilation grille
+exhaust vent
+drain cover
+manhole cover
+drain grate
+bollard
+street barrier
+parking meter
+bike rack
+street furniture
+decorative ornament
+sculpture
+statue
+mosaic
+decorative facade
+wall-mounted fixture
+light fixture
+street lamp
+awning
+canopy
+flagpole
+utility pole
