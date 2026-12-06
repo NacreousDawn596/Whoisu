@@ -85,17 +85,41 @@ class YOLOWorldDetector:
         profile_sizes = {"fast": 512, "balanced": 640, "deep": 768}
         self.image_size = image_size or profile_sizes[scan_profile]
 
+        try:
+            import os
+            import torch
+            cpu_count = os.cpu_count() or 4
+            threads = int(os.environ.get(
+                "WHOISU_TORCH_THREADS", str(min(8, max(1, cpu_count // 2)))
+            ))
+            torch.set_num_threads(max(1, threads))
+            try:
+                torch.set_num_interop_threads(1)
+            except RuntimeError:
+                pass
+            if torch.cuda.is_available():
+                self.device = "0"
+            elif hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
+                self.device = "mps"
+            else:
+                self.device = "cpu"
+        except ImportError:
+            self.device = "cpu"
+
         started = time.perf_counter()
         self.model = YOLOWorld(str(model_id or self.DEFAULT_MODEL), verbose=False)
         # YOLO-World computes/caches text embeddings here. The vocabulary is
         # not re-encoded for every image or every video frame.
         self.model.set_classes(self.prompts)
         self.load_seconds = time.perf_counter() - started
+        self.last_passes = 0
+        self.last_detect_seconds = 0.0
 
     def detect(self, frame: np.ndarray) -> list[Detection]:
         if frame is None or frame.size == 0:
             return []
 
+        detect_started = time.perf_counter()
         results = self.model.predict(
             source=frame,
             imgsz=self.image_size,
@@ -103,8 +127,10 @@ class YOLOWorldDetector:
             iou=self.iou_threshold,
             max_det=self.max_detections,
             verbose=False,
-            device="0" if self._cuda_available() else "cpu",
+            device=self.device,
         )
+        self.last_passes = 1
+        self.last_detect_seconds = time.perf_counter() - detect_started
         if not results:
             return []
 
@@ -150,16 +176,30 @@ class YOLOWorldDetector:
                 )
             )
 
+        # Different prompt synonyms can describe the same physical object.
+        # Collapse overlapping boxes within a normalized family before the HUD
+        # counts occurrences, but keep boxes of different families independent.
         detections.sort(
             key=lambda item: item.confidence if item.confidence is not None else 0.0,
             reverse=True,
         )
-        return detections[:self.max_detections]
-
-    @staticmethod
-    def _cuda_available() -> bool:
-        try:
-            import torch
-            return bool(torch.cuda.is_available())
-        except ImportError:
-            return False
+        kept: list[Detection] = []
+        for candidate in detections:
+            cx, cy, cw, ch = candidate.bbox
+            duplicate = False
+            for other in kept:
+                if candidate.family != other.family:
+                    continue
+                ox, oy, ow, oh = other.bbox
+                ix1, iy1 = max(cx, ox), max(cy, oy)
+                ix2, iy2 = min(cx + cw, ox + ow), min(cy + ch, oy + oh)
+                intersection = max(0, ix2 - ix1) * max(0, iy2 - iy1)
+                union = cw * ch + ow * oh - intersection
+                if union and intersection / union >= 0.62:
+                    duplicate = True
+                    break
+            if not duplicate:
+                kept.append(candidate)
+            if len(kept) >= self.max_detections:
+                break
+        return kept
