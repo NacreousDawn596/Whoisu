@@ -102,7 +102,10 @@ def process_image(
     detections = detect(frame)
     for object_id, detection in enumerate(detections, start=1):
         detection.object_id = object_id
-    annotated = render_overlay(frame, detections, similarity_threshold, show_links)
+    annotated = render_overlay(
+        frame, detections, similarity_threshold, show_links,
+        profile=scan_profile.upper(),
+    )
 
     output_path = Path(destination)
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -177,7 +180,8 @@ def process_stream(
 
             tracker.update(detections)
             annotated = render_overlay(
-                frame, detections, similarity_threshold, show_links
+                frame, detections, similarity_threshold, show_links,
+                profile=scan_profile.upper(),
             )
 
             if destination is not None:
