@@ -157,21 +157,28 @@ def _scene_notes(
                 occurrence_count=len(items),
                 frame_shape=frame_shape,
             )
-        notes.append((len(items), object_id, note, representative.confidence or 0.0))
+        notes.append((
+            1 if family == "PERSON" else 0,
+            len(items),
+            object_id,
+            note,
+            representative.confidence or 0.0,
+        ))
 
-    # Surface repeated families and singletons, favouring confidence without
-    # letting a crowd of people consume the entire note panel.
+    # Always surface the people summary first, then a mix of repeated classes
+    # and singletons, favouring confidence for the remaining slots.
     notes.sort(
         key=lambda item: (
-            1 if item[0] == 1 else 0,
-            item[3],
             item[0],
+            1 if item[1] > 1 else 0,
+            item[4],
+            item[1],
         ),
         reverse=True,
     )
     return [
         (object_id, note, str(count))
-        for count, object_id, note, _ in notes[:max_notes]
+        for _, count, object_id, note, _ in notes[:max_notes]
     ]
 
 
