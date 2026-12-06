@@ -24,57 +24,55 @@ def _aspect_distance(a: Detection, b: Detection) -> float:
     return abs(math.log(aspect_a / aspect_b))
 
 
+def _relative_distance(a: Detection, b: Detection) -> float:
+    """Distance in characteristic object widths, independent of image size."""
+    size_a = math.sqrt(max(a.area, 1.0))
+    size_b = math.sqrt(max(b.area, 1.0))
+    scale = max(size_a, size_b, 24.0)
+    return math.dist(a.center, b.center) / scale
+
+
 def compare_objects(
     detections: list[Detection],
     threshold: float = 0.22,
-    max_center_distance: float = 0.38,
+    max_size_multiple: float = 4.5,
     max_links_per_object: int = 1,
     excluded_families: tuple[str, ...] = ("PERSON",),
 ) -> list[SimilarityLink]:
     """Pair nearby, same-family objects with similar visual proportions.
 
     Open-vocabulary detections are rectangular boxes, not image contours, so
-    matching their synthetic rectangle contours with Hu moments was misleading:
-    almost every box looked like every other box. We instead compare box aspect
-    ratios and spatial proximity, then keep a sparse nearest-neighbour matching.
+    comparing their synthetic rectangle contours with Hu moments is misleading.
+    Instead, compare box aspect ratios and distance relative to object size.
+    Keep only sparse nearest-neighbour pairs to avoid long, tangled lines.
 
-    `threshold` is the maximum log-aspect-ratio distance. A lower value is
-    stricter. `max_center_distance` is expressed as a fraction of the frame
-    diagonal. People are excluded by default because linking a crowd creates
-    distracting lines; they are summarized as a group in the HUD instead.
+    `threshold` is the maximum log-aspect-ratio distance (lower is stricter).
+    `max_size_multiple` limits how many characteristic object widths can
+    separate a pair. People are excluded by default because linking a crowd
+    creates distracting lines; their count is summarized separately.
     """
     if len(detections) < 2:
         return []
 
-    all_x = [item.center[0] for item in detections]
-    all_y = [item.center[1] for item in detections]
-    # Use the actual scene extent rather than the entire image dimensions.
-    scene_diagonal = math.hypot(
-        max(all_x) - min(all_x), max(all_y) - min(all_y)
-    )
-    if scene_diagonal <= 0:
-        return []
-
     candidates: list[tuple[float, float, int, int]] = []
-    for first in range(len(detections)):
-        a = detections[first]
+    for first, a in enumerate(detections):
         if a.family.upper() in excluded_families:
             continue
         for second in range(first + 1, len(detections)):
             b = detections[second]
-            if a.family != b.family:
+            if a.family.upper() != b.family.upper():
                 continue
 
-            spatial_distance = math.dist(a.center, b.center) / scene_diagonal
-            if spatial_distance > max_center_distance:
+            spatial_distance = _relative_distance(a, b)
+            if spatial_distance > max_size_multiple:
                 continue
 
             shape_distance = _aspect_distance(a, b)
             if shape_distance > threshold:
                 continue
 
-            # Prefer close visual matches, with a small preference for neighbours.
-            cost = shape_distance + spatial_distance * 0.10
+            # Similarity dominates; closeness is the tiebreaker.
+            cost = shape_distance + spatial_distance * 0.018
             candidates.append((cost, spatial_distance, first, second))
 
     candidates.sort()
