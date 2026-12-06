@@ -1,4 +1,4 @@
-"""Image and sequential video processing."""
+"""Image and sequential video processing with cached frame detections."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -6,6 +6,7 @@ from pathlib import Path
 import cv2
 
 from .detection import extract_objects
+from .flow import OpticalFlowPropagator
 from .overlay import render_overlay
 from .tracking import CentroidTracker
 from .yolo import YOLOONNXDetector
@@ -21,6 +22,7 @@ def _build_detector(
     prompt_file: str | Path | None = None,
     text_threshold: float = 0.20,
     prompt_batch_size: int = 64,
+    scan_profile: str = "fast",
 ):
     if backend == "shapes":
         if model_path is not None or prompt_file is not None:
@@ -40,9 +42,6 @@ def _build_detector(
         return detector.detect
 
     if backend == "grounding-dino":
-        if model_path is not None and prompt_file is None:
-            # --model is the local directory or Hugging Face model ID in this mode.
-            pass
         detector = GroundingDINODetector(
             model_id=str(model_path or "IDEA-Research/grounding-dino-tiny"),
             prompt_file=prompt_file,
@@ -50,10 +49,31 @@ def _build_detector(
             text_threshold=text_threshold,
             max_detections=max_detections,
             prompt_batch_size=prompt_batch_size,
+            scan_profile=scan_profile,
         )
         return detector.detect
 
     raise ValueError(f"Unknown detection backend: {backend}")
+
+
+def _build_options(
+    min_area: float,
+    max_detections: int,
+    confidence_threshold: float,
+    prompt_file: str | Path | None,
+    text_threshold: float,
+    prompt_batch_size: int,
+    scan_profile: str,
+) -> dict:
+    return {
+        "min_area": min_area,
+        "max_detections": max_detections,
+        "confidence_threshold": confidence_threshold,
+        "prompt_file": prompt_file,
+        "text_threshold": text_threshold,
+        "prompt_batch_size": prompt_batch_size,
+        "scan_profile": scan_profile,
+    }
 
 
 def process_image(
@@ -69,6 +89,7 @@ def process_image(
     prompt_file: str | Path | None = None,
     text_threshold: float = 0.20,
     prompt_batch_size: int = 64,
+    scan_profile: str = "fast",
 ) -> int:
     frame = cv2.imread(str(source), cv2.IMREAD_COLOR)
     if frame is None:
@@ -76,7 +97,7 @@ def process_image(
 
     detect = _build_detector(
         backend, model_path, min_area, max_detections, confidence_threshold,
-        prompt_file, text_threshold, prompt_batch_size,
+        prompt_file, text_threshold, prompt_batch_size, scan_profile,
     )
     detections = detect(frame)
     for object_id, detection in enumerate(detections, start=1):
@@ -104,19 +125,33 @@ def process_stream(
     prompt_file: str | Path | None = None,
     text_threshold: float = 0.20,
     prompt_batch_size: int = 64,
+    scan_profile: str = "fast",
+    detect_every: int = 3,
 ) -> int:
-    """Process a video file or camera index one frame at a time."""
+    """Process a video/camera stream, propagating boxes between model scans.
+
+    The semantic detector runs every `detect_every` frames. Lucas–Kanade optical
+    flow shifts existing boxes on skipped frames, avoiding a full Grounding DINO
+    vocabulary sweep on every video frame.
+    """
+    if detect_every < 1:
+        raise ValueError("--detect-every must be at least 1")
+
     capture = cv2.VideoCapture(source)
     if not capture.isOpened():
         raise ValueError(f"Could not open video source: {source}")
 
     detect = _build_detector(
         backend, model_path, min_area, max_detections, confidence_threshold,
-        prompt_file, text_threshold, prompt_batch_size,
+        prompt_file, text_threshold, prompt_batch_size, scan_profile,
     )
     writer = None
     frame_count = 0
-    tracker = CentroidTracker()
+    tracker = CentroidTracker(max_distance=90.0 * detect_every)
+    flow = OpticalFlowPropagator(max_lost_frames=detect_every - 1)
+    previous_gray = None
+    detections = []
+
     try:
         fps = capture.get(cv2.CAP_PROP_FPS)
         if not fps or fps != fps or fps < 1:
@@ -126,7 +161,20 @@ def process_stream(
             ok, frame = capture.read()
             if not ok:
                 break
-            detections = detect(frame)
+
+            gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+            run_detector = (
+                previous_gray is None
+                or frame_count % detect_every == 0
+                or not detections
+            )
+
+            if run_detector:
+                detections = detect(frame)
+                flow.reset()
+            else:
+                detections = flow.propagate(previous_gray, gray, detections)
+
             tracker.update(detections)
             annotated = render_overlay(
                 frame, detections, similarity_threshold, show_links
@@ -146,9 +194,11 @@ def process_stream(
                 writer.write(annotated)
 
             if preview:
-                cv2.imshow("WHOISU // VISION", annotated)
+                cv2.imshow("WHOISU // SCENE OBSERVER", annotated)
                 if cv2.waitKey(1) & 0xFF == ord("q"):
                     break
+
+            previous_gray = gray
             frame_count += 1
     finally:
         capture.release()
