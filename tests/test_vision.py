@@ -6,12 +6,14 @@ import numpy as np
 
 from whoisu.commentary import make_observation
 from whoisu.detection import Detection, classify_shape, extract_objects
+from whoisu.flow import OpticalFlowPropagator
 from whoisu.matching import compare_objects
 from whoisu.open_vocabulary import (
     DEFAULT_PROMPTS,
     PERSON_PROMPTS,
     load_prompts,
     normalize_label,
+    select_profile_prompts,
 )
 from whoisu.overlay import render_overlay
 from whoisu.yolo import COCO_CLASSES
@@ -181,6 +183,57 @@ class VisionTests(unittest.TestCase):
         self.assertEqual(first.shape, frame.shape)
         self.assertTrue(np.array_equal(first, second))
         self.assertGreater(int(np.count_nonzero(first)), 0)
+
+    def test_scan_profiles_reduce_large_prompt_lists(self):
+        prompts = [f"object category {index}" for index in range(900)]
+        fast = select_profile_prompts(prompts, "fast")
+        balanced = select_profile_prompts(prompts, "balanced")
+        deep = select_profile_prompts(prompts, "deep")
+        self.assertEqual(len(fast), 72)
+        self.assertEqual(len(balanced), 192)
+        self.assertEqual(len(deep), 900)
+        self.assertEqual(fast[0], prompts[0])
+        self.assertEqual(fast[-1], prompts[-1])
+
+    def test_unknown_scan_profile_is_rejected(self):
+        with self.assertRaises(ValueError):
+            select_profile_prompts(["person"], "turbo-magic")
+
+    def test_flow_propagation_returns_copies_and_keeps_ids(self):
+        frame = np.zeros((120, 160), dtype=np.uint8)
+        cv2.rectangle(frame, (40, 35), (85, 85), 255, -1)
+        next_frame = np.zeros_like(frame)
+        cv2.rectangle(next_frame, (44, 38), (89, 88), 255, -1)
+        contour = np.array(
+            [[[40, 35]], [[85, 35]], [[85, 85]], [[40, 85]]],
+            dtype=np.int32,
+        )
+        detection = Detection(
+            contour, (40, 35, 45, 50), (62, 60), 2250,
+            "PERSON", object_id=17, confidence=0.91,
+        )
+        propagated = OpticalFlowPropagator().propagate(
+            frame, next_frame, [detection]
+        )
+        self.assertEqual(len(propagated), 1)
+        self.assertEqual(propagated[0].object_id, 17)
+        self.assertIsNot(propagated[0], detection)
+        self.assertEqual(detection.bbox, (40, 35, 45, 50))
+
+    def test_flow_propagator_stops_after_lost_frame_budget(self):
+        frame = np.zeros((80, 100), dtype=np.uint8)
+        contour = np.array(
+            [[[20, 20]], [[40, 20]], [[40, 40]], [[20, 40]]],
+            dtype=np.int32,
+        )
+        detection = Detection(
+            contour, (20, 20, 20, 20), (30, 30), 400, "PANEL"
+        )
+        flow = OpticalFlowPropagator(max_lost_frames=1)
+        first = flow.propagate(frame, frame, [detection])
+        second = flow.propagate(frame, frame, first)
+        self.assertEqual(len(first), 1)
+        self.assertEqual(second, [])
 
 
 if __name__ == "__main__":

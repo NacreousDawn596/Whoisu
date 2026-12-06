@@ -42,6 +42,33 @@ This mode accepts text prompts and can look for advertising panels, displays, si
 
 The people search is separate from the main vocabulary scan. It uses a lower box/text threshold and two overlapping crops of the lower frame to make small, distant pedestrians easier to see. This improves recall but cannot guarantee that every person will be found, especially when people are tiny, hidden behind others, or poorly lit.
 
+### Speed profiles
+
+Large vocabulary files are useful for discovery, but they are expensive to run exhaustively. WHOISU now supports three scan profiles:
+
+- `fast` (default): sample 72 phrases evenly across the entire vocabulary, so every section still contributes.
+- `balanced`: sample 192 phrases.
+- `deep`: scan every phrase in the file.
+
+The dedicated people pass still runs separately. Fast and balanced profiles skip the extra full-frame people pass and use two enlarged lower-frame crops.
+
+```bash
+# Fast everyday scan
+python -m whoisu image street.jpg -o fast.png \
+  --backend grounding-dino --prompts-file prompts/urban-scene.txt \
+  --scan-profile fast
+
+# Wider vocabulary coverage
+python -m whoisu image street.jpg -o balanced.png \
+  --backend grounding-dino --prompts-file prompts/urban-scene.txt \
+  --scan-profile balanced
+
+# Full vocabulary sweep (slowest)
+python -m whoisu image street.jpg -o deep.png \
+  --backend grounding-dino --prompts-file prompts/curiosity.txt \
+  --scan-profile deep
+```
+
 ### NixOS
 
 ```bash
@@ -96,7 +123,7 @@ a decorative object on a rooftop
 
 ### Performance note
 
-More prompts mean more model passes. The large curiosity vocabulary is intended for a deeper still-image scan and can be slow on CPU, especially when processing every frame of a long video. For video, use a shorter custom prompt file containing the categories relevant to that clip, or increase `--prompt-batch-size` within the model's text-length limit.
+More prompts mean more model passes. Use `fast` for most work and `deep` for a deliberate still-image sweep. The curiosity vocabulary is especially expensive when scanned exhaustively.
 
 ## Observer commentary and HUD
 
@@ -104,9 +131,12 @@ The overlay has been redesigned around a cleaner layout:
 
 - Thin corner brackets; object IDs are shown only for a limited set of high-priority detections.
 - A compact upper-left status panel and a small bottom-right field-notes card that stays off the main subject area.
+- Family-coloured corner brackets replace the wall of red rectangles.
 - Similarity links use a restrained family palette and connect only nearby objects of the same detected category.
-- Pairing compares bounding-box proportions and object-relative distance, not synthetic contour shapes.
-- Each object is linked at most once; people are summarized as a crowd instead of being connected into visual spaghetti.
+- Pairing compares bounding-box proportions and object-relative distance; every object gets at most one link.
+- Only the highest-priority detections receive tiny ID tags, while the header still reports the full detection count.
+- People are summarized as a crowd instead of being connected into visual spaghetti.
+- Compact glass-style status and field-note cards keep the source image dominant.
 
 The notes use small deterministic templates based on the detected category, count, and simple bounding-box geometry. Examples include:
 
@@ -136,7 +166,7 @@ python -m whoisu camera 0 \
   --prompts-file prompts/urban-scene.txt
 ```
 
-Video is processed sequentially, one frame at a time. IDs are associated between adjacent frames with a class-aware centroid tracker. Press `q` to stop a preview.
+Video is processed sequentially, one frame at a time. By default the semantic detector runs every three frames; Lucas–Kanade optical flow propagates existing boxes across the two in-between frames, and the tracker keeps IDs stable. Set `--detect-every 1` for a full detector pass on every frame, or increase the interval for more speed (with less frequent correction). Press `q` to stop a preview.
 
 ## CLI options
 
@@ -146,6 +176,8 @@ Video is processed sequentially, one frame at a time. IDs are associated between
 - `--confidence`: YOLO confidence or Grounding DINO box threshold (default 0.25).
 - `--text-threshold`: Grounding DINO text threshold (default 0.20).
 - `--prompt-batch-size`: maximum phrases per caption batch; tokenizer budget is also enforced (default 64).
+- `--scan-profile fast|balanced|deep`: select 72, 192, or all prompt phrases.
+- `--detect-every`: video/camera only; run the full model every N frames (default 3). Intermediate boxes are moved using optical flow.
 - `--max-detections`: maximum detections returned per frame (default 120).
 - `--similarity`: maximum log-aspect-ratio distance for similarity links; lower is stricter.
 - `--no-links`: hide similarity connections.

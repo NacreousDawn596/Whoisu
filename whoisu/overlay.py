@@ -1,4 +1,4 @@
-"""Minimal scene-analysis overlay with family-coloured similarity links."""
+"""Cinematic, low-clutter scene HUD with family-coded similarity links."""
 from __future__ import annotations
 
 from collections import defaultdict
@@ -12,22 +12,21 @@ from .detection import Detection
 from .matching import compare_objects
 
 
-# OpenCV colours are BGR. The palette is intentionally restrained.
-INK = (13, 17, 23)
-PANEL = (20, 26, 34)
-WHITE = (232, 237, 242)
-MUTED = (151, 164, 177)
-SUBTLE = (82, 94, 108)
-ACCENT = (74, 92, 245)
-BOX = (82, 105, 185)
-PERSON_BOX = (110, 126, 145)
+INK = (12, 16, 22)
+PANEL = (16, 22, 30)
+WHITE = (230, 236, 242)
+MUTED = (145, 158, 173)
+FAINT = (67, 81, 96)
+ACCENT = (72, 112, 246)  # BGR: restrained electric blue
 PALETTE = (
-    (168, 190, 91),   # muted cyan
-    (73, 157, 220),   # soft blue
-    (173, 126, 196),  # violet
-    (91, 176, 147),   # mint
-    (100, 142, 235),  # warm coral
-    (180, 164, 89),   # ochre
+    (164, 190, 98),
+    (77, 158, 214),
+    (177, 126, 199),
+    (95, 178, 145),
+    (105, 143, 235),
+    (188, 159, 92),
+    (142, 164, 215),
+    (112, 180, 190),
 )
 
 
@@ -36,28 +35,58 @@ def _family_color(family: str) -> tuple[int, int, int]:
     return PALETTE[digest[0] % len(PALETTE)]
 
 
-def _blend_panel(
+def _rounded_shape(
     image: np.ndarray,
     x: int,
     y: int,
     width: int,
     height: int,
-    alpha: float = 0.78,
+    radius: int,
+    color: tuple[int, int, int],
 ) -> None:
-    x = max(0, x)
-    y = max(0, y)
-    width = min(width, image.shape[1] - x)
-    height = min(height, image.shape[0] - y)
-    if width <= 0 or height <= 0:
+    radius = max(2, min(radius, width // 2, height // 2))
+    cv2.rectangle(image, (x + radius, y), (x + width - radius, y + height), color, -1)
+    cv2.rectangle(image, (x, y + radius), (x + width, y + height - radius), color, -1)
+    for cx, cy in (
+        (x + radius, y + radius),
+        (x + width - radius, y + radius),
+        (x + radius, y + height - radius),
+        (x + width - radius, y + height - radius),
+    ):
+        cv2.circle(image, (cx, cy), radius, color, -1, cv2.LINE_AA)
+
+
+def _glass_panel(
+    image: np.ndarray,
+    x: int,
+    y: int,
+    width: int,
+    height: int,
+    alpha: float = 0.82,
+    accent: tuple[int, int, int] = ACCENT,
+) -> None:
+    height_image, width_image = image.shape[:2]
+    x = max(4, min(width_image - 8, x))
+    y = max(4, min(height_image - 8, y))
+    width = min(width, width_image - x - 4)
+    height = min(height, height_image - y - 4)
+    if width < 80 or height < 32:
         return
 
+    layer = image.copy()
+    _rounded_shape(layer, x, y, width, height, 8, PANEL)
     roi = image[y:y + height, x:x + width]
-    tint = np.empty_like(roi)
-    tint[:] = PANEL
-    cv2.addWeighted(tint, alpha, roi, 1.0 - alpha, 0, roi)
+    layer_roi = layer[y:y + height, x:x + width]
+    cv2.addWeighted(layer_roi, alpha, roi, 1.0 - alpha, 0, roi)
+
+    # Hairline frame and a small accent marker, rather than a thick red rail.
+    cv2.rectangle(
+        image, (x + 1, y + 1), (x + width - 2, y + height - 2),
+        FAINT, 1, cv2.LINE_AA,
+    )
     cv2.line(
-        image, (x + 1, y + 1), (x + width - 2, y + 1),
-        (55, 68, 84), 1, cv2.LINE_AA,
+        image, (x + 12, y + 2), (x + 44, y + 2),
+        accent, 2, cv2.LINE_AA,
     )
 
 
@@ -69,8 +98,10 @@ def _draw_brackets(
     x, y, width, height = detection.bbox
     if width < 5 or height < 5:
         return
-
-    length = max(5, min(13, int(min(width, height) * 0.25)))
+    # Keep the geometry inside the actual image.
+    x = max(0, min(image.shape[1] - 1, x))
+    y = max(0, min(image.shape[0] - 1, y))
+    length = max(5, min(12, int(min(width, height) * 0.22)))
     thickness = 1
     corners = (
         (x, y, 1, 1),
@@ -79,93 +110,90 @@ def _draw_brackets(
         (x + width, y + height, -1, -1),
     )
     for px, py, sx, sy in corners:
-        cv2.line(
-            image, (px, py), (px + sx * length, py),
-            color, thickness, cv2.LINE_AA,
-        )
-        cv2.line(
-            image, (px, py), (px, py + sy * length),
-            color, thickness, cv2.LINE_AA,
-        )
+        cv2.line(image, (px, py), (px + sx * length, py),
+                 color, thickness, cv2.LINE_AA)
+        cv2.line(image, (px, py), (px, py + sy * length),
+                 color, thickness, cv2.LINE_AA)
 
 
 def _draw_id(image: np.ndarray, detection: Detection, fallback_id: int) -> None:
     x, y, _, _ = detection.bbox
     object_id = detection.object_id or fallback_id
-    label = f"{object_id:03d}"
+    text = f"{object_id:03d}"
     font = cv2.FONT_HERSHEY_SIMPLEX
     scale = 0.34
-    (text_width, text_height), baseline = cv2.getTextSize(label, font, scale, 1)
-    width = text_width + 9
-    height = text_height + baseline + 5
-    px = max(2, min(image.shape[1] - width - 2, x))
-    py = max(2, min(image.shape[0] - height - 2, y - height - 2))
+    (text_width, text_height), baseline = cv2.getTextSize(text, font, scale, 1)
+    tag_width = text_width + 11
+    tag_height = text_height + baseline + 6
+    px = max(2, min(image.shape[1] - tag_width - 2, x))
+    py = max(2, min(image.shape[0] - tag_height - 2, y - tag_height - 2))
+    color = _family_color(detection.family)
 
-    cv2.rectangle(image, (px, py), (px + width, py + height), INK, -1)
-    cv2.line(image, (px, py), (px, py + height), ACCENT, 2, cv2.LINE_AA)
-    cv2.putText(
-        image, label, (px + 5, py + text_height + 2),
-        font, scale, WHITE, 1, cv2.LINE_AA,
-    )
+    _rounded_shape(image, px, py, tag_width, tag_height, 4, INK)
+    cv2.line(image, (px + 1, py + 4), (px + 1, py + tag_height - 4),
+             color, 2, cv2.LINE_AA)
+    cv2.putText(image, text, (px + 6, py + text_height + 2),
+                font, scale, WHITE, 1, cv2.LINE_AA)
 
 
-def _draw_similarity_links(
+def _draw_links(
     image: np.ndarray,
     detections: list[Detection],
     threshold: float,
+    max_links: int = 12,
 ) -> int:
     links = compare_objects(
         detections,
         threshold=threshold,
-        max_size_multiple=4.5,
+        max_size_multiple=5.0,
         max_links_per_object=1,
     )
+    links = sorted(links, key=lambda item: item.score, reverse=True)[:max_links]
     if not links:
         return 0
 
-    # Draw into a separate layer so connections sit behind the detection marks.
     layer = image.copy()
     for link in links:
-        a = detections[link.first]
-        b = detections[link.second]
-        color = _family_color(a.family)
-        cv2.line(
-            layer, a.center, b.center, color, 1, cv2.LINE_AA,
-        )
-        cv2.circle(layer, a.center, 3, color, 1, cv2.LINE_AA)
-        cv2.circle(layer, b.center, 3, color, 1, cv2.LINE_AA)
+        first = detections[link.first]
+        second = detections[link.second]
+        color = _family_color(first.family)
+        cv2.line(layer, first.center, second.center, color, 1, cv2.LINE_AA)
 
-    cv2.addWeighted(layer, 0.66, image, 0.34, 0, image)
+        midpoint = (
+            (first.center[0] + second.center[0]) // 2,
+            (first.center[1] + second.center[1]) // 2,
+        )
+        cv2.circle(layer, midpoint, 2, color, -1, cv2.LINE_AA)
+        cv2.circle(layer, first.center, 3, color, 1, cv2.LINE_AA)
+        cv2.circle(layer, second.center, 3, color, 1, cv2.LINE_AA)
+
+    cv2.addWeighted(layer, 0.54, image, 0.46, 0, image)
     return len(links)
 
 
-def _scene_notes(
+def _group_observations(
     detections: list[Detection],
     frame_shape: tuple[int, ...],
     max_notes: int,
 ) -> list[tuple[str, int, int, str]]:
-    grouped: dict[str, list[tuple[int, Detection]]] = defaultdict(list)
+    groups: dict[str, list[tuple[int, Detection]]] = defaultdict(list)
     for index, detection in enumerate(detections):
-        grouped[detection.family.upper()].append((index, detection))
+        groups[detection.family.upper()].append((index, detection))
 
-    notes: list[tuple[int, int, float, str, int, str]] = []
-    for family, items in grouped.items():
-        representative_index, representative = max(
+    ranked = []
+    for family, items in groups.items():
+        index, representative = max(
             items,
             key=lambda pair: (
                 pair[1].confidence if pair[1].confidence is not None else 0.0,
                 pair[1].area,
             ),
         )
-        object_id = representative.object_id or representative_index + 1
+        object_id = representative.object_id or index + 1
         count = len(items)
 
         if family == "PERSON" and count >= 3:
-            note = (
-                "a little crowd. everyone's going somewhere."
-                if count < 8
-                else "people everywhere. this place is busy."
-            )
+            note = "people everywhere. this place is busy."
         else:
             note = make_observation(
                 representative,
@@ -173,118 +201,94 @@ def _scene_notes(
                 frame_shape=frame_shape,
             )
 
+        # Prioritize people, then repeated families, then unusual singletons.
         priority = (
-            2 if family == "PERSON" else 1 if count > 1 else 0,
-            count if family == "PERSON" else 0,
+            3 if family == "PERSON" else 2 if count > 1 else 1,
             representative.confidence or 0.0,
+            min(count, 30),
         )
-        notes.append((
-            priority[0], priority[1], priority[2],
-            family, object_id, note,
-        ))
+        ranked.append((priority, family, object_id, count, note))
 
-    notes.sort(key=lambda item: item[:3], reverse=True)
+    ranked.sort(key=lambda item: item[0], reverse=True)
     return [
         (family, object_id, count, note)
-        for _, _, _, family, object_id, note in notes[:max_notes]
-        for count in [len(grouped[family])]
+        for _, family, object_id, count, note in ranked[:max_notes]
     ]
 
 
 def _draw_header(
     image: np.ndarray,
     detections: list[Detection],
+    family_count: int,
     link_count: int,
 ) -> None:
-    height, width = image.shape[:2]
-    panel_width = min(226, max(184, width // 4))
-    panel_height = 76
-    x, y = 14, 14
-    _blend_panel(image, x, y, panel_width, panel_height, alpha=0.80)
+    x, y, width, height = 14, 14, min(246, image.shape[1] - 28), 82
+    _glass_panel(image, x, y, width, height, alpha=0.84)
 
     font = cv2.FONT_HERSHEY_SIMPLEX
     people_count = sum(
         1 for detection in detections if detection.family.upper() == "PERSON"
     )
-    distinct_families = len({detection.family.upper() for detection in detections})
+    cv2.putText(image, "WHOISU", (x + 13, y + 22),
+                font, 0.55, WHITE, 1, cv2.LINE_AA)
+    cv2.putText(image, "VISUAL INTELLIGENCE", (x + 91, y + 21),
+                font, 0.31, ACCENT, 1, cv2.LINE_AA)
+    cv2.line(image, (x + 12, y + 31), (x + width - 12, y + 31),
+             FAINT, 1, cv2.LINE_AA)
 
-    cv2.putText(
-        image, "WHOISU", (x + 12, y + 21),
-        font, 0.55, WHITE, 1, cv2.LINE_AA,
-    )
-    cv2.putText(
-        image, "SCENE ANALYSIS", (x + 84, y + 21),
-        font, 0.35, ACCENT, 1, cv2.LINE_AA,
-    )
-    cv2.line(
-        image, (x + 12, y + 29), (x + panel_width - 12, y + 29),
-        SUBTLE, 1, cv2.LINE_AA,
-    )
     stats = (
         f"{len(detections):03d} OBJECTS",
-        f"{people_count:02d} PEOPLE  /  {distinct_families:02d} TYPES",
-        f"{link_count:02d} SIMILARITY LINKS",
+        f"{people_count:02d} PEOPLE   {family_count:02d} FAMILIES",
+        f"{link_count:02d} CONNECTIONS",
     )
-    for index, stat in enumerate(stats):
-        cv2.putText(
-            image, stat, (x + 12, y + 44 + index * 12),
-            font, 0.33, WHITE if index == 0 else MUTED,
-            1, cv2.LINE_AA,
-        )
-    cv2.circle(image, (x + panel_width - 12, y + 14), 3, (91, 190, 124), -1)
+    for index, value in enumerate(stats):
+        cv2.putText(image, value, (x + 13, y + 47 + index * 12),
+                    font, 0.32, WHITE if index == 0 else MUTED,
+                    1, cv2.LINE_AA)
+    cv2.circle(image, (x + width - 14, y + 15), 3,
+               (93, 194, 133), -1, cv2.LINE_AA)
 
 
-def _draw_notes_panel(
+def _draw_observations(
     image: np.ndarray,
     notes: list[tuple[str, int, int, str]],
 ) -> None:
     if not notes:
         return
-
     height, width = image.shape[:2]
-    panel_width = min(292, max(238, int(width * 0.29)))
+    panel_width = min(306, max(225, int(width * 0.30)))
+    visible = notes[:3]
     row_height = 39
-    visible_notes = notes[:4]
-    panel_height = 39 + len(visible_notes) * row_height + 7
+    panel_height = 41 + len(visible) * row_height + 8
     x = max(10, width - panel_width - 14)
     y = max(12, height - panel_height - 14)
-    _blend_panel(image, x, y, panel_width, panel_height, alpha=0.79)
 
+    _glass_panel(image, x, y, panel_width, panel_height, alpha=0.86)
     font = cv2.FONT_HERSHEY_SIMPLEX
-    cv2.putText(
-        image, "FIELD NOTES", (x + 12, y + 21),
-        font, 0.43, WHITE, 1, cv2.LINE_AA,
-    )
-    cv2.putText(
-        image, f"{len(notes):02d}", (x + panel_width - 28, y + 21),
-        font, 0.36, MUTED, 1, cv2.LINE_AA,
-    )
-    cv2.line(
-        image, (x + 11, y + 29), (x + panel_width - 11, y + 29),
-        SUBTLE, 1, cv2.LINE_AA,
-    )
+    cv2.putText(image, "FIELD NOTES", (x + 13, y + 21),
+                font, 0.42, WHITE, 1, cv2.LINE_AA)
+    cv2.putText(image, f"{len(notes):02d} ENTRIES",
+                (x + panel_width - 85, y + 21),
+                font, 0.29, MUTED, 1, cv2.LINE_AA)
+    cv2.line(image, (x + 12, y + 29), (x + panel_width - 12, y + 29),
+             FAINT, 1, cv2.LINE_AA)
 
-    for index, (family, object_id, count, note) in enumerate(visible_notes):
-        row_y = y + 35 + index * row_height
+    for index, (family, object_id, count, note) in enumerate(visible):
+        row_y = y + 36 + index * row_height
         color = _family_color(family)
-        cv2.circle(image, (x + 15, row_y + 9), 3, color, -1, cv2.LINE_AA)
-        heading = family[:19]
+        cv2.circle(image, (x + 17, row_y + 8), 3, color, -1, cv2.LINE_AA)
+        title = family[:18]
         if count > 1:
-            heading += f"  x{count}"
-        cv2.putText(
-            image, heading, (x + 25, row_y + 12),
-            font, 0.32, color, 1, cv2.LINE_AA,
-        )
-        cv2.putText(
-            image, note[:43], (x + 25, row_y + 27),
-            font, 0.34, WHITE, 1, cv2.LINE_AA,
-        )
-        if index < len(visible_notes) - 1:
-            cv2.line(
-                image, (x + 11, row_y + 33),
-                (x + panel_width - 11, row_y + 33),
-                (48, 57, 68), 1, cv2.LINE_AA,
-            )
+            title += f"  ×{count}"
+        cv2.putText(image, title, (x + 27, row_y + 11),
+                    font, 0.31, color, 1, cv2.LINE_AA)
+        cv2.putText(image, f"#{object_id:03d}  {note[:34]}",
+                    (x + 27, row_y + 26),
+                    font, 0.30, WHITE, 1, cv2.LINE_AA)
+        if index < len(visible) - 1:
+            cv2.line(image, (x + 12, row_y + 33),
+                     (x + panel_width - 12, row_y + 33),
+                     (43, 54, 66), 1, cv2.LINE_AA)
 
 
 def render_overlay(
@@ -293,38 +297,45 @@ def render_overlay(
     similarity_threshold: float = 0.22,
     show_links: bool = True,
     show_hud: bool = True,
-    max_labels: int = 4,
+    max_labels: int = 3,
+    max_visible_boxes: int = 48,
 ) -> np.ndarray:
-    """Draw restrained detection brackets, similarity groups and observer notes."""
+    """Draw a restrained intelligence-style HUD over the untouched source frame."""
     output = frame.copy()
 
-    link_count = (
-        _draw_similarity_links(output, detections, similarity_threshold)
-        if show_links else 0
-    )
-
-    # Keep every detection visible, but reserve ID pills for a selected subset.
-    ranked = sorted(
+    # Rank for visibility, but retain the complete detections list for stats
+    # and family matching. This prevents a high-recall scan from becoming noise.
+    ranked_indices = sorted(
         range(len(detections)),
         key=lambda index: (
             detections[index].confidence
             if detections[index].confidence is not None else 0.0,
-            detections[index].area,
+            np.sqrt(max(detections[index].area, 1.0)),
         ),
         reverse=True,
     )
-    id_indices = set(ranked[:min(34, len(ranked))])
+    visible_indices = ranked_indices[:max_visible_boxes]
+    visible_set = set(visible_indices)
 
-    for index, detection in enumerate(detections):
-        family = detection.family.upper()
-        color = PERSON_BOX if family == "PERSON" else BOX
+    link_count = (
+        _draw_links(output, detections, similarity_threshold)
+        if show_links else 0
+    )
+
+    # Brackets use family colours, while links remain even more subdued.
+    for index in visible_indices:
+        detection = detections[index]
+        color = _family_color(detection.family)
         _draw_brackets(output, detection, color)
-        if index in id_indices:
-            _draw_id(output, detection, index + 1)
+
+    # Only a small number of IDs: enough to inspect, not enough to clutter.
+    for index in ranked_indices[:min(16, len(ranked_indices))]:
+        _draw_id(output, detections[index], index + 1)
 
     if show_hud:
-        _draw_header(output, detections, link_count)
-        notes = _scene_notes(detections, output.shape, max_labels)
-        _draw_notes_panel(output, notes)
+        family_count = len({item.family.upper() for item in detections})
+        _draw_header(output, detections, family_count, link_count)
+        notes = _group_observations(detections, output.shape, max_labels)
+        _draw_observations(output, notes)
 
     return output

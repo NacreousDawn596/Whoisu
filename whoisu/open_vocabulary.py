@@ -19,13 +19,10 @@ from .detection import Detection
 PERSON_PROMPTS = [
     "person",
     "pedestrian",
-    "people walking",
     "person standing",
-    "person sitting",
+    "people walking",
     "group of people",
     "crowd of people",
-    "human figure",
-    "person in the distance",
 ]
 
 DEFAULT_PROMPTS = [
@@ -152,6 +149,22 @@ def load_prompts(prompt_file: str | Path | None = None) -> list[str]:
     return prompts
 
 
+PROFILE_LIMITS = {"fast": 72, "balanced": 192, "deep": None}
+
+
+def select_profile_prompts(prompts: list[str], profile: str) -> list[str]:
+    """Select a broad, evenly distributed vocabulary for the requested speed."""
+    if profile not in PROFILE_LIMITS:
+        raise ValueError(
+            f"Unknown scan profile {profile!r}; choose fast, balanced, or deep."
+        )
+    limit = PROFILE_LIMITS[profile]
+    if limit is None or len(prompts) <= limit:
+        return prompts.copy()
+    indices = np.linspace(0, len(prompts) - 1, num=limit, dtype=int)
+    return [prompts[int(index)] for index in np.unique(indices)]
+
+
 def _box_iou(a: tuple[int, int, int, int], b: tuple[int, int, int, int]) -> float:
     ax, ay, aw, ah = a
     bx, by, bw, bh = b
@@ -174,6 +187,7 @@ class GroundingDINODetector:
         max_detections: int = 100,
         prompt_batch_size: int = 64,
         detect_people: bool = True,
+        scan_profile: str = "fast",
     ) -> None:
         try:
             import torch
@@ -191,7 +205,9 @@ class GroundingDINODetector:
             raise ValueError("prompt_batch_size must be at least 4")
 
         self.torch = torch
-        self.prompts = load_prompts(prompt_file)
+        self.all_prompts = load_prompts(prompt_file)
+        self.scan_profile = scan_profile
+        self.prompts = select_profile_prompts(self.all_prompts, scan_profile)
         self.box_threshold = box_threshold
         self.text_threshold = text_threshold
         self.person_box_threshold = min(box_threshold, 0.18)
@@ -259,7 +275,13 @@ class GroundingDINODetector:
             for key, value in inputs.items()
         }
 
-        with self.torch.inference_mode():
+        if self.device.type == "cuda":
+            autocast = self.torch.autocast(device_type="cuda", dtype=self.torch.float16)
+        else:
+            from contextlib import nullcontext
+            autocast = nullcontext()
+
+        with self.torch.inference_mode(), autocast:
             outputs = self.model(**inputs)
 
         result = self.processor.post_process_grounded_object_detection(
@@ -311,41 +333,53 @@ class GroundingDINODetector:
         return detections
 
     def _person_pass(self, frame: np.ndarray) -> list[Detection]:
-        """Run a lower-threshold person search, including overlapping lower-frame tiles.
+        """Find pedestrians in two enlarged lower-frame crops.
 
-        Distant pedestrians are tiny in wide street scenes. Cropping the lower
-        scene and letting the image processor resize it makes them occupy more
-        of the model's input without changing their mapped output coordinates.
+        The previous implementation also ran a full-frame person pass. For
+        street scenes this duplicated much of the crop work, so the fast path
+        now runs just the two overlapping lower crops. Deep mode adds a full
+        frame pass for people outside the pedestrian area.
         """
         height, width = frame.shape[:2]
         rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-        detections = self._infer(
-            rgb,
-            PERSON_PROMPTS,
-            self.person_box_threshold,
-            self.person_text_threshold,
-        )
-
-        # Two overlapping lower-frame crops improve recall for small pedestrians.
-        top = int(height * 0.42)
+        top = int(height * 0.38)
         lower = rgb[top:, :, :]
-        if lower.shape[0] >= 96 and width >= 160:
-            split = width // 2
-            overlap = max(24, width // 10)
-            tiles = [
-                (0, top, lower[:, :min(width, split + overlap), :]),
-                (max(0, split - overlap), top, lower[:, max(0, split - overlap):, :]),
-            ]
-            for offset_x, offset_y, tile in tiles:
-                detections.extend(
-                    self._infer(
-                        tile,
-                        PERSON_PROMPTS,
-                        self.person_box_threshold,
-                        self.person_text_threshold,
-                        offset=(offset_x, offset_y),
-                    )
+
+        if lower.shape[0] < 96 or width < 160:
+            return self._infer(
+                rgb,
+                PERSON_PROMPTS,
+                self.person_box_threshold,
+                self.person_text_threshold,
+            )
+
+        split = width // 2
+        overlap = max(24, width // 12)
+        tiles = [
+            (0, top, lower[:, :min(width, split + overlap), :]),
+            (max(0, split - overlap), top, lower[:, max(0, split - overlap):, :]),
+        ]
+        detections: list[Detection] = []
+        for offset_x, offset_y, tile in tiles:
+            detections.extend(
+                self._infer(
+                    tile,
+                    PERSON_PROMPTS,
+                    self.person_box_threshold,
+                    self.person_text_threshold,
+                    offset=(offset_x, offset_y),
                 )
+            )
+
+        if self.scan_profile == "deep":
+            detections.extend(
+                self._infer(
+                    rgb,
+                    PERSON_PROMPTS,
+                    self.person_box_threshold,
+                    self.person_text_threshold,
+                )
+            )
         return detections
 
     def _deduplicate(self, candidates: list[Detection]) -> list[Detection]:
@@ -377,8 +411,7 @@ class GroundingDINODetector:
         if self.detect_people:
             candidates.extend(self._person_pass(frame))
 
-        # Each caption remains below Grounding DINO's text-token budget.
-        # This prevents the tail of a large vocabulary being silently truncated.
+        # Each selected caption remains below Grounding DINO's text-token budget.
         rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
         for batch in self.prompt_batches:
             candidates.extend(
