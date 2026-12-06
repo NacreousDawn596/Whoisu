@@ -136,12 +136,10 @@ def _draw_detection_box(
     if x2 <= x1 or y2 <= y1:
         return
 
-    # Light full perimeter gives the frame more structure; brighter brackets
-    # retain the targeting-system feel without thick, opaque rectangles.
-    tint = image.copy()
-    cv2.rectangle(tint, (x1, y1), (x2, y2), color, 1, cv2.LINE_AA)
-    cv2.addWeighted(tint, 0.22 if not emphasize else 0.36,
-                    image, 0.78 if not emphasize else 0.64, 0, image)
+    # A muted perimeter gives boxes presence; the brighter corners do the
+    # actual targeting work. Draw directly to avoid copying the frame per box.
+    outline = tuple(max(25, int(channel * 0.48)) for channel in color)
+    cv2.rectangle(image, (x1, y1), (x2, y2), outline, 1, cv2.LINE_AA)
 
     corner = max(6, min(17, int(min(width, height) * 0.22)))
     thickness = 2 if emphasize else 1
@@ -461,6 +459,7 @@ def render_overlay(
     show_hud: bool = True,
     max_labels: int = 8,
     max_visible_boxes: int = 90,
+    profile: str = "FAST",
 ) -> np.ndarray:
     """Render a fuller, information-rich HUD while preserving image readability."""
     output = frame.copy()
@@ -495,7 +494,7 @@ def render_overlay(
     occupied: list[tuple[int, int, int, int]] = []
     if show_hud:
         header_rect = _draw_header(
-            output, detections, len(ordered_groups), link_count, "FAST"
+            output, detections, len(ordered_groups), link_count, profile
         )
         occupied.append(header_rect)
         family_rect = _draw_family_registry(output, ordered_groups, occupied)
@@ -513,6 +512,6 @@ def render_overlay(
 
     _draw_frame_guides(output)
     if show_hud:
-        _draw_footer(output, detections, link_count, "FAST")
+        _draw_footer(output, detections, link_count, profile)
 
     return output
