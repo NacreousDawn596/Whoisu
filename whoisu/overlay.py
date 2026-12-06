@@ -117,7 +117,7 @@ def _draw_similarity_links(
     links = compare_objects(
         detections,
         threshold=threshold,
-        max_center_distance=0.38,
+        max_size_multiple=4.5,
         max_links_per_object=1,
     )
     if not links:
