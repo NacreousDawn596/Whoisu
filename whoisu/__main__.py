@@ -29,7 +29,7 @@ def build_parser() -> argparse.ArgumentParser:
             help="Text file with one open-vocabulary object prompt per line.",
         )
         command_parser.add_argument("--confidence", type=float, default=0.18,
-                                    help="YOLO confidence or Grounding DINO box threshold.")
+                                    help="YOLO / YOLO-World confidence or Grounding DINO box threshold.")
         command_parser.add_argument("--text-threshold", type=float, default=0.20,
                                     help="Grounding DINO text threshold.")
         command_parser.add_argument("--min-area", type=float, default=180.0,
