@@ -45,7 +45,7 @@ def build_parser() -> argparse.ArgumentParser:
             help="Fast samples the vocabulary; balanced broadens it; deep scans every prompt.",
         )
         command_parser.add_argument("--similarity", type=float, default=0.22,
-                                    help="Maximum cv2.matchShapes distance; lower is stricter.")
+                                    help="Maximum box aspect-ratio distance for similarity links; lower is stricter.")
         command_parser.add_argument("--no-links", action="store_true")
 
     image = subparsers.add_parser("image", help="Analyze one image.")
