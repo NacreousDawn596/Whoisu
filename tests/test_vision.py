@@ -108,7 +108,7 @@ class VisionTests(unittest.TestCase):
     def test_observer_writes_camera_commentary(self):
         contour = np.array([[[0, 0]], [[40, 0]], [[40, 30]], [[0, 30]]], dtype=np.int32)
         detection = Detection(
-            contour, (20, 20, 40, 30), (40, 35), 1200, "CAMERA", object_id=2
+            contour, (20, 20, 40, 30), (40, 35), 1200, "CAMERA", object_id=1
         )
         self.assertIn("camera", make_observation(detection))
 
