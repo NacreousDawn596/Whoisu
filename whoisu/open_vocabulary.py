@@ -1,8 +1,8 @@
-"""Prompt-driven open-vocabulary detection with Grounding DINO.
+"""Prompt-driven open-vocabulary detection with a dedicated people pass.
 
-Unlike the COCO YOLO backend, this detector can be asked to look for user-chosen
-categories such as panels, billboards, displays, kiosks, posters, or odd objects.
-It still depends on the prompt vocabulary: it is not an unlimited object oracle.
+Grounding DINO is text-conditioned: it only searches for categories included in
+its prompts. Long vocabularies are split into shorter captions so that rare
+terms are not silently lost to the tokenizer's sequence-length limit.
 """
 from __future__ import annotations
 
@@ -16,12 +16,26 @@ import numpy as np
 from .detection import Detection
 
 
+PERSON_PROMPTS = [
+    "person",
+    "pedestrian",
+    "people walking",
+    "person standing",
+    "person sitting",
+    "group of people",
+    "crowd of people",
+    "human figure",
+    "person in the distance",
+]
+
 DEFAULT_PROMPTS = [
-    "person", "car", "bus", "truck", "bicycle", "motorcycle",
-    "traffic light", "traffic sign", "street sign", "billboard",
-    "advertising panel", "digital display", "screen", "poster",
-    "shop sign", "information board", "window", "glass facade",
-    "door", "storefront", "kiosk", "awning", "security camera",
+    "car", "bus", "truck", "bicycle", "motorcycle", "taxi", "van",
+    "delivery truck", "emergency vehicle", "police car", "scooter",
+    "pedestrian crossing", "traffic light", "traffic sign", "street sign",
+    "billboard", "advertising panel", "digital display", "LED screen",
+    "poster", "shop sign", "information board", "menu board", "banner",
+    "window", "glass facade", "door", "storefront", "shop entrance",
+    "kiosk", "awning", "canopy", "security camera", "surveillance camera",
     "street lamp", "bench", "trash can", "planter", "bollard",
     "fire hydrant", "backpack", "handbag", "suitcase", "umbrella",
     "sculpture", "statue", "flag", "antenna", "vending machine",
@@ -30,28 +44,88 @@ DEFAULT_PROMPTS = [
     "building entrance", "street furniture",
 ]
 
-
+# Longer keys are checked first so a compound description is mapped to its
+# most specific stable family before shorter words such as "camera" or "sign".
 ALIASES = {
+    "air conditioning unit": "AIR CONDITIONER",
+    "air conditioner": "AIR CONDITIONER",
+    "security camera": "CAMERA",
+    "surveillance camera": "CAMERA",
+    "traffic camera": "CAMERA",
+    "camera": "CAMERA",
+    "utility pole": "POLE",
+    "street pole": "POLE",
+    "light pole": "POLE",
+    "lamp post": "POLE",
+    "pole": "POLE",
     "advertising panel": "BILLBOARD",
+    "advertisement board": "BILLBOARD",
     "billboard": "BILLBOARD",
+    "digital information screen": "DISPLAY",
     "digital display": "DISPLAY",
-    "display": "DISPLAY",
+    "led screen": "DISPLAY",
+    "information screen": "DISPLAY",
     "screen": "DISPLAY",
+    "display": "DISPLAY",
+    "information board": "DISPLAY BOARD",
+    "menu board": "DISPLAY BOARD",
     "shop sign": "SIGN",
     "street sign": "SIGN",
     "traffic sign": "SIGN",
+    "signboard": "SIGN",
     "sign": "SIGN",
-    "information board": "DISPLAY BOARD",
     "poster": "POSTER",
     "electrical control panel": "PANEL",
     "wall-mounted panel": "PANEL",
+    "control panel": "PANEL",
+    "electrical panel": "PANEL",
     "panel": "PANEL",
+    "person walking": "PERSON",
+    "person standing": "PERSON",
+    "person sitting": "PERSON",
+    "person in the distance": "PERSON",
+    "group of people": "PERSON",
+    "crowd of people": "PERSON",
+    "pedestrian": "PERSON",
+    "people walking": "PERSON",
+    "human figure": "PERSON",
+    "person": "PERSON",
+    "people": "PERSON",
+    "car": "CAR",
+    "automobile": "CAR",
+    "vehicle": "VEHICLE",
+    "bus": "BUS",
+    "bicycle": "BICYCLE",
+    "motorcycle": "MOTORCYCLE",
+    "decorative ornament": "ORNAMENT",
+    "ornament": "ORNAMENT",
+    "public address speaker": "SPEAKER",
+    "speaker": "SPEAKER",
+    "junction information kiosk": "KIOSK",
+    "information kiosk": "KIOSK",
+    "kiosk": "KIOSK",
+    "vending machine": "VENDING MACHINE",
+    "junction box": "UTILITY BOX",
+    "electrical cabinet": "UTILITY CABINET",
+    "utility cabinet": "UTILITY CABINET",
+    "utility box": "UTILITY BOX",
+    "manhole cover": "MANHOLE COVER",
+    "drain cover": "DRAIN COVER",
+    "sculpture": "SCULPTURE",
+    "statue": "SCULPTURE",
+    "window": "WINDOW",
+    "door": "DOOR",
 }
 
 
 def normalize_label(label: str) -> str:
-    normalized = re.sub(r"\s+", " ", label.strip().lower())
-    return ALIASES.get(normalized, normalized.upper())
+    """Map model text spans and synonyms to a compact display family."""
+    normalized = re.sub(r"[^a-z0-9 ]+", " ", label.lower())
+    normalized = re.sub(r"\s+", " ", normalized).strip()
+    for phrase in sorted(ALIASES, key=len, reverse=True):
+        if phrase in normalized:
+            return ALIASES[phrase]
+    return normalized.upper() or "MYSTERY OBJECT"
 
 
 def load_prompts(prompt_file: str | Path | None = None) -> list[str]:
@@ -64,7 +138,7 @@ def load_prompts(prompt_file: str | Path | None = None) -> list[str]:
         line.split("#", 1)[0].strip().lower()
         for line in path.read_text(encoding="utf-8").splitlines()
     ]
-    prompts = [item for item in prompts if item]
+    prompts = list(dict.fromkeys(item for item in prompts if item))
     if not prompts:
         raise ValueError(f"Prompt file contains no prompts: {path}")
     return prompts
@@ -81,15 +155,17 @@ def _box_iou(a: tuple[int, int, int, int], b: tuple[int, int, int, int]) -> floa
 
 
 class GroundingDINODetector:
-    """Text-conditioned open-vocabulary object detector."""
+    """Text-conditioned detector with dedicated high-recall people detection."""
 
     def __init__(
         self,
         model_id: str = "IDEA-Research/grounding-dino-tiny",
         prompt_file: str | Path | None = None,
-        box_threshold: float = 0.30,
-        text_threshold: float = 0.25,
-        max_detections: int = 60,
+        box_threshold: float = 0.25,
+        text_threshold: float = 0.20,
+        max_detections: int = 100,
+        prompt_batch_size: int = 24,
+        detect_people: bool = True,
     ) -> None:
         try:
             import torch
@@ -103,12 +179,18 @@ class GroundingDINODetector:
                 "Install requirements-open-vocabulary.txt; see README.md."
             ) from error
 
+        if prompt_batch_size < 4:
+            raise ValueError("prompt_batch_size must be at least 4")
+
         self.torch = torch
         self.prompts = load_prompts(prompt_file)
-        self.text_labels = [self.prompts]
         self.box_threshold = box_threshold
         self.text_threshold = text_threshold
+        self.person_box_threshold = min(box_threshold, 0.18)
+        self.person_text_threshold = min(text_threshold, 0.15)
         self.max_detections = max_detections
+        self.prompt_batch_size = prompt_batch_size
+        self.detect_people = detect_people
 
         if torch.cuda.is_available():
             self.device = torch.device("cuda")
@@ -122,18 +204,21 @@ class GroundingDINODetector:
         self.model.to(self.device)
         self.model.eval()
 
-    def detect(self, frame: np.ndarray) -> list[Detection]:
+    def _infer(
+        self,
+        image_rgb: np.ndarray,
+        prompts: list[str],
+        box_threshold: float,
+        text_threshold: float,
+        offset: tuple[int, int] = (0, 0),
+    ) -> list[Detection]:
         from PIL import Image
 
-        if frame is None or frame.size == 0:
-            return []
-
-        height, width = frame.shape[:2]
-        rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-        image = Image.fromarray(rgb)
+        height, width = image_rgb.shape[:2]
+        image = Image.fromarray(image_rgb)
         inputs = self.processor(
             images=image,
-            text=self.text_labels,
+            text=[prompts],
             return_tensors="pt",
         )
         inputs = {
@@ -147,61 +232,102 @@ class GroundingDINODetector:
         result = self.processor.post_process_grounded_object_detection(
             outputs,
             inputs["input_ids"],
-            threshold=self.box_threshold,
-            text_threshold=self.text_threshold,
+            threshold=box_threshold,
+            text_threshold=text_threshold,
             target_sizes=[(height, width)],
         )[0]
 
         labels = result.get("text_labels")
         if labels is None:
-            labels = result.get("labels")
-        if labels is None:
             raise RuntimeError(
-                "Grounding DINO did not return text labels. "
-                "Please update transformers to a recent version."
+                "Grounding DINO did not return text_labels. "
+                "Use a recent Transformers version."
             )
 
         boxes = result["boxes"].detach().cpu().tolist()
         scores = result["scores"].detach().cpu().tolist()
-        candidates: list[Detection] = []
+        detections: list[Detection] = []
+        offset_x, offset_y = offset
 
         for box, score, raw_label in zip(boxes, scores, labels):
-            label = str(raw_label)
             x1, y1, x2, y2 = [int(round(float(value))) for value in box]
             x1, y1 = max(0, min(width - 1, x1)), max(0, min(height - 1, y1))
             x2, y2 = max(0, min(width, x2)), max(0, min(height, y2))
             box_width, box_height = x2 - x1, y2 - y1
-            if box_width < 6 or box_height < 6:
+            if box_width < 5 or box_height < 5:
                 continue
 
+            x1 += offset_x
+            x2 += offset_x
+            y1 += offset_y
+            y2 += offset_y
             contour = np.array(
                 [[[x1, y1]], [[x2, y1]], [[x2, y2]], [[x1, y2]]],
                 dtype=np.int32,
             )
-            candidates.append(
+            detections.append(
                 Detection(
                     contour=contour,
                     bbox=(x1, y1, box_width, box_height),
                     center=(x1 + box_width // 2, y1 + box_height // 2),
                     area=float(box_width * box_height),
-                    family=normalize_label(label),
+                    family=normalize_label(str(raw_label)),
                     confidence=float(score),
                 )
             )
+        return detections
 
-        # Grounding DINO can return overlapping boxes for prompt synonyms.
-        # Suppress overlaps within the normalized class, preserving different
-        # overlapping objects such as a person carrying a backpack.
+    def _person_pass(self, frame: np.ndarray) -> list[Detection]:
+        """Run a lower-threshold person search, including overlapping lower-frame tiles.
+
+        Distant pedestrians are tiny in wide street scenes. Cropping the lower
+        scene and letting the image processor resize it makes them occupy more
+        of the model's input without changing their mapped output coordinates.
+        """
+        height, width = frame.shape[:2]
+        rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+        detections = self._infer(
+            rgb,
+            PERSON_PROMPTS,
+            self.person_box_threshold,
+            self.person_text_threshold,
+        )
+
+        # Two overlapping lower-frame crops improve recall for small pedestrians.
+        top = int(height * 0.42)
+        lower = rgb[top:, :, :]
+        if lower.shape[0] >= 96 and width >= 160:
+            split = width // 2
+            overlap = max(24, width // 10)
+            tiles = [
+                (0, top, lower[:, :min(width, split + overlap), :]),
+                (max(0, split - overlap), top, lower[:, max(0, split - overlap):, :]),
+            ]
+            for offset_x, offset_y, tile in tiles:
+                detections.extend(
+                    self._infer(
+                        tile,
+                        PERSON_PROMPTS,
+                        self.person_box_threshold,
+                        self.person_text_threshold,
+                        offset=(offset_x, offset_y),
+                    )
+                )
+        return detections
+
+    def _deduplicate(self, candidates: list[Detection]) -> list[Detection]:
+        """Suppress duplicate prompt synonyms, but preserve adjacent people."""
         grouped: dict[str, list[Detection]] = defaultdict(list)
         for detection in candidates:
             grouped[detection.family].append(detection)
 
         kept: list[Detection] = []
-        for group in grouped.values():
+        for family, group in grouped.items():
             group.sort(key=lambda item: item.confidence or 0.0, reverse=True)
             selected: list[Detection] = []
+            overlap_limit = 0.84 if family == "PERSON" else 0.58
             for candidate in group:
-                if any(_box_iou(candidate.bbox, other.bbox) >= 0.58
+                if any(_box_iou(candidate.bbox, other.bbox) >= overlap_limit
                        for other in selected):
                     continue
                 selected.append(candidate)
@@ -209,3 +335,26 @@ class GroundingDINODetector:
 
         kept.sort(key=lambda item: item.confidence or 0.0, reverse=True)
         return kept[:self.max_detections]
+
+    def detect(self, frame: np.ndarray) -> list[Detection]:
+        if frame is None or frame.size == 0:
+            return []
+
+        candidates: list[Detection] = []
+        if self.detect_people:
+            candidates.extend(self._person_pass(frame))
+
+        # Each caption remains comfortably below Grounding DINO's text-token
+        # budget. This prevents the tail of a large vocabulary being truncated.
+        for start in range(0, len(self.prompts), self.prompt_batch_size):
+            batch = self.prompts[start:start + self.prompt_batch_size]
+            candidates.extend(
+                self._infer(
+                    cv2.cvtColor(frame, cv2.COLOR_BGR2RGB),
+                    batch,
+                    self.box_threshold,
+                    self.text_threshold,
+                )
+            )
+
+        return self._deduplicate(candidates)
