@@ -28,13 +28,17 @@ def build_parser() -> argparse.ArgumentParser:
             "--prompts-file",
             help="Text file with one open-vocabulary object prompt per line.",
         )
-        command_parser.add_argument("--confidence", type=float, default=0.30,
+        command_parser.add_argument("--confidence", type=float, default=0.25,
                                     help="YOLO confidence or Grounding DINO box threshold.")
-        command_parser.add_argument("--text-threshold", type=float, default=0.25,
+        command_parser.add_argument("--text-threshold", type=float, default=0.20,
                                     help="Grounding DINO text threshold.")
         command_parser.add_argument("--min-area", type=float, default=180.0,
                                     help="Minimum contour area (shapes backend only).")
-        command_parser.add_argument("--max-detections", type=int, default=60)
+        command_parser.add_argument("--max-detections", type=int, default=120)
+        command_parser.add_argument(
+            "--prompt-batch-size", type=int, default=64,
+            help="Maximum open-vocabulary phrases per model pass.",
+        )
         command_parser.add_argument("--similarity", type=float, default=0.22,
                                     help="Maximum cv2.matchShapes distance; lower is stricter.")
         command_parser.add_argument("--no-links", action="store_true")
@@ -66,6 +70,7 @@ def _processing_options(args: argparse.Namespace) -> dict:
     return {
         "min_area": args.min_area,
         "max_detections": args.max_detections,
+        "prompt_batch_size": args.prompt_batch_size,
         "similarity_threshold": args.similarity,
         "show_links": not args.no_links,
         "backend": args.backend,

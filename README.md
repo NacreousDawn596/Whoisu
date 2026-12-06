@@ -1,12 +1,10 @@
 # WHOISU
 
-> A computer-vision playground for annotated images and video streams, styled like a minimal red surveillance HUD.
+> A computer-vision playground that scans images and video, then leaves little observer notes over a minimal scene HUD.
 
-WHOISU has three detector backends. They solve different problems:
+WHOISU has three detection backends:
 
-## Detection backends
-
-### 1. Geometric shapes (no model required)
+## 1. Geometric shapes
 
 For clean, high-contrast drawings containing circles, rectangles, stars, and other silhouettes.
 
@@ -14,9 +12,9 @@ For clean, high-contrast drawings containing circles, rectangles, stars, and oth
 python -m whoisu image shapes.png -o annotated.png --backend shapes --preview
 ```
 
-Uses Canny edges, contour geometry, Hu moments, and `cv2.matchShapes`. This mode does not understand real-world object categories and is not suitable for busy street photographs.
+Uses OpenCV contours, geometric descriptors, and Hu-moment similarity. It does not understand real-world object categories and is not suitable for busy street photographs.
 
-### 2. Fixed real-world classes (YOLOv8 ONNX)
+## 2. Fixed real-world classes (YOLOv8 ONNX)
 
 For people, cars, buses, bicycles, and the 80 COCO categories. Inference runs through OpenCV DNN; PyTorch is not required at runtime.
 
@@ -38,13 +36,13 @@ python -m whoisu image street.jpg -o street-hud.png \
 
 This is a fixed-vocabulary detector. It cannot be prompted to discover arbitrary panel types or unusual objects.
 
-### 3. Open-vocabulary scene scan (Grounding DINO)
+## 3. Open-vocabulary scene observer (Grounding DINO)
 
-This mode accepts text prompts instead of being restricted to the COCO class list. It can look for things such as advertising panels, billboards, digital displays, posters, shop signs, windows, kiosks, control panels, street furniture, unusual fixtures, and objects you add yourself.
+This mode accepts text prompts and can look for advertising panels, displays, signs, doors, windows, public infrastructure, architectural details, street clutter, and unusual objects beyond the fixed COCO label set.
 
-Grounding DINO's text-conditioned detector supports open-set categories and referring expressions; the default model is the small `IDEA-Research/grounding-dino-tiny` checkpoint. See the model card and its Apache-2.0 licence before redistributing weights.
+The people search is separate from the main vocabulary scan. It uses a lower box/text threshold and two overlapping crops of the lower frame to make small, distant pedestrians easier to see. This improves recall but cannot guarantee that every person will be found, especially when people are tiny, hidden behind others, or poorly lit.
 
-On NixOS with flakes:
+### NixOS
 
 ```bash
 nix develop .#open-vocabulary
@@ -63,44 +61,62 @@ pip install -r requirements.txt
 pip install -r requirements-open-vocabulary.txt
 ```
 
-Then run the same command. The first run downloads and caches the model weights from Hugging Face. It can run on CPU; CUDA or Apple MPS is used automatically when available.
+The first run downloads and caches the default `IDEA-Research/grounding-dino-tiny` model from Hugging Face. CPU, CUDA, and Apple MPS are selected automatically when available. The default Nix shell uses CPU PyTorch.
 
-Custom prompts: make a text file with one phrase per line and pass it with `--prompts-file`.
+### Large prompt libraries
 
-```text
-advertising panel
-digital information screen
-electrical cabinet
-wall-mounted control panel
-menu board
-vending machine
-security camera
-street sculpture
-```
+WHOISU now ships with two large prompt libraries:
 
-For example:
+- `prompts/urban-scene.txt`: people-related accessories and actions, vehicles, road infrastructure, buildings, panels, advertising, signage, cameras, electronics, street furniture, retail, construction, small objects, nature, art, and architectural details.
+- `prompts/curiosity.txt`: utility hardware, overlooked street fixtures, obscure architectural features, small mechanical/electrical parts, and unusual objects.
+
+Each file contains hundreds of phrases. The person vocabulary is additionally run in a dedicated high-recall pass. Long vocabularies are split using both a phrase-count limit and the tokenizer's text-token budget, so later entries are not silently chopped off by a single oversized caption.
+
+Example:
 
 ```bash
-python -m whoisu image input.jpg -o output.png \
-  --backend grounding-dino --prompts-file my-prompts.txt \
-  --confidence 0.30 --text-threshold 0.25 --preview
+python -m whoisu image input.jpg -o scan.png \
+  --backend grounding-dino \
+  --prompts-file prompts/curiosity.txt \
+  --confidence 0.25 \
+  --text-threshold 0.20 \
+  --prompt-batch-size 64 \
+  --preview
 ```
 
-The default urban vocabulary lives in `prompts/urban-scene.txt`. A second `prompts/curiosity.txt` vocabulary deliberately adds less common street fixtures and details. Both files are meant to be edited: add obscure, local, or scene-specific things you want WHOISU to pay attention to.
+You can add your own terms. Make a text file with one description per line and pass it through `--prompts-file`.
 
-## Occurrence and curiosity annotations
+```text
+small wall-mounted control box
+a strange metal object attached to a pole
+a digital menu screen
+a tiny camera under an awning
+a decorative object on a rooftop
+```
 
-The overlay now groups detections by normalized label:
+### Performance note
 
-- A label seen once receives a `UNIQUE` callout.
-- Common repeated labels are condensed into group labels such as `PERSON x8 REPEATED`.
-- Every detected box keeps a small object ID.
-- Similarity lines are reduced to a sparse matching instead of drawing every possible pair.
-- Labels are collision-aware and capped so dense scenes stay readable.
+More prompts mean more model passes. The large curiosity vocabulary is intended for a deeper still-image scan and can be slow on CPU, especially when processing every frame of a long video. For video, use a shorter custom prompt file containing the categories relevant to that clip, or increase `--prompt-batch-size` within the model's text-length limit.
 
-The HUD reports the total number of detections, singleton categories, repeated groups, and displayed similarity links. Occurrence counts are computed per image or per video frame, not accumulated across the whole video.
+## Observer commentary and HUD
 
-The detector does not have unlimited curiosity: it can only search for concepts described in the prompt vocabulary. Grounding DINO generalizes beyond fixed COCO labels, but it may still miss objects, confuse similar categories, or return false positives. Add specific prompts for unusual items and tune the thresholds for the scene.
+The overlay has been redesigned around a cleaner layout:
+
+- Thin corner brackets and small object-ID tags instead of thick red rectangles and full-width red bars.
+- A compact upper-left status panel with object and people counts.
+- A right-side **THINGS I NOTICED** panel with short, sentence-like notes.
+- Repeated labels are summarized as groups; singleton categories can be called out as unusual.
+- Similarity connections are sparse and low-contrast to avoid visual clutter.
+
+The notes use small deterministic templates based on the detected category, count, and simple bounding-box geometry. Examples include:
+
+- "what's this camera watching?"
+- "pole. long hehe."
+- "another ad fighting for attention."
+- "people everywhere. this place is busy."
+- "wonder what's happening behind that glass."
+
+These are playful observer-style captions, not thoughts generated by the detector or claims about what an object is doing. Unknown labels receive a general curiosity note.
 
 ## Video and webcam
 
@@ -108,38 +124,34 @@ Video file:
 
 ```bash
 python -m whoisu video street.mp4 -o street-scan.mp4 \
-  --backend grounding-dino --prompts-file prompts/urban-scene.txt
+  --backend grounding-dino \
+  --prompts-file prompts/urban-scene.txt
 ```
 
 Webcam:
 
 ```bash
 python -m whoisu camera 0 \
-  --backend grounding-dino --prompts-file prompts/urban-scene.txt
+  --backend grounding-dino \
+  --prompts-file prompts/urban-scene.txt
 ```
 
 Video is processed sequentially, one frame at a time. IDs are associated between adjacent frames with a class-aware centroid tracker. Press `q` to stop a preview.
 
-## NixOS
-
-- `nix develop`: lightweight shell with Python, NumPy, OpenCV, and FFmpeg.
-- `nix develop .#open-vocabulary`: optional shell with PyTorch and Transformers for Grounding DINO.
-
-The open-vocabulary Nix shell uses the nixpkgs CPU PyTorch build. NVIDIA CUDA setups may need a CUDA-enabled PyTorch environment configured for the host driver.
-
-## Controls
+## CLI options
 
 - `--backend shapes|yolo|grounding-dino`: select the detector.
-- `--model`: ONNX file for YOLO or local/Hugging Face model ID for Grounding DINO. Grounding DINO defaults to `IDEA-Research/grounding-dino-tiny`.
+- `--model`: YOLO ONNX file or local/Hugging Face Grounding DINO model ID.
 - `--prompts-file`: text file of open-vocabulary prompts, one per line.
-- `--confidence`: YOLO confidence or Grounding DINO box threshold (default 0.30).
-- `--text-threshold`: Grounding DINO text threshold (default 0.25).
-- `--max-detections 60`: cap detections per frame.
-- `--similarity 0.22`: maximum Hu-moment distance for similarity links.
+- `--confidence`: YOLO confidence or Grounding DINO box threshold (default 0.25).
+- `--text-threshold`: Grounding DINO text threshold (default 0.20).
+- `--prompt-batch-size`: maximum phrases per caption batch; tokenizer budget is also enforced (default 64).
+- `--max-detections`: maximum detections returned per frame (default 120).
+- `--similarity`: maximum Hu-moment distance for similarity links.
 - `--no-links`: hide similarity connections.
-- `--min-area 180`: minimum contour area for geometric mode.
+- `--min-area`: minimum contour area for geometric mode.
 
-Image and video preview are opt-in with `--preview`. Webcam preview is on by default; use `--no-preview` to disable it.
+Image/video preview is opt-in with `--preview`. Webcam preview is on by default; use `--no-preview` to disable it.
 
 ## Tests
 
@@ -149,4 +161,4 @@ python -m unittest discover -s tests -v
 
 ## Licensing
 
-WHOISU source code is MIT. Grounding DINO tiny is listed as Apache-2.0 on its Hugging Face model card. The YOLO ONNX path uses Ultralytics models and has separate AGPL-3.0 / Enterprise licensing requirements; review those terms before distributing or embedding the model in a product. Model weights are not committed to this repository.
+WHOISU source code is MIT. Grounding DINO tiny is listed as Apache-2.0 on its Hugging Face model card. The separate Ultralytics YOLO backend has its own model/software licensing requirements. Model weights are not committed to this repository.

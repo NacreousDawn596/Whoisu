@@ -1,49 +1,890 @@
-# WHOISU starter vocabulary for street, retail, and city scenes.
-# Add or remove any phrase; Grounding DINO uses one phrase per line.
-person
+# WHOISU / URBAN SCENE VOCABULARY
+# One phrase per line. Prompt groups are chunked automatically.
+# People are searched separately with a lower threshold and small-scene crops.
+
+# PEOPLE AND EVERYDAY ACTIVITY
+person with backpack
+person carrying a bag
+person holding an umbrella
+person pushing a stroller
+person riding a bicycle
+person riding a scooter
+person sitting on a bench
+person standing near a doorway
+person crossing the street
+person waiting at a bus stop
+person using a phone
+person walking a dog
+group of pedestrians
+crowd of pedestrians
+street vendor
+construction worker
+security guard
+delivery worker
+cyclist
+street performer
+
+# CARS AND ROAD TRAFFIC
 car
-bus
+parked car
+moving car
+taxi
+rideshare vehicle
+van
+delivery van
+cargo van
+minibus
+city bus
+coach bus
+school bus
 truck
-bicycle
+delivery truck
+garbage truck
+tow truck
+fire truck
+ambulance
+police vehicle
 motorcycle
+scooter
+electric scooter
+bicycle
+cargo bicycle
+pedicab
+wheelchair
+shopping trolley
+road traffic
+vehicle license plate
+car wheel
+car side mirror
+car headlight
+car tail light
+car windshield
+car roof
+car door
+car trunk
+bus stop
+bus shelter
+taxi stand
+parking space
+parking meter
+parking barrier
+parking ticket machine
+traffic cone
+road bollard
+road barrier
+concrete road barrier
+crash barrier
+speed bump
+pedestrian crossing
+zebra crossing
+road marking
+lane marking
+road sign
 traffic light
-traffic sign
-street sign
-billboard
-advertising panel
-digital display
-screen
-poster
-shop sign
-information board
-window
+pedestrian traffic light
+street name sign
+one-way sign
+no-entry sign
+direction sign
+street map
+public transport map
+
+# BUILDINGS AND ARCHITECTURE
+building
+skyscraper
+office building
+apartment building
+residential building
+commercial building
+hotel
+school building
+university building
+hospital building
+church
+mosque
+historic building
+glass building
 glass facade
-door
+stone facade
+brick facade
+concrete facade
+metal facade
+building entrance
+main entrance
+side entrance
+doorway
+revolving door
+glass door
+garage door
+shopfront
 storefront
-kiosk
+shop window
+display window
+window
+open window
+balcony
+terrace
+rooftop
+roof
+roof terrace
+roof antenna
+satellite dish
+chimney
+ventilation shaft
+air conditioning unit
+outdoor air conditioner
+air conditioning compressor
+exhaust vent
+ventilation grille
+drainpipe
+downspout
+gutter
+parapet
+cornice
+column
+pillar
+archway
+arcade
+overhang
+canopy
 awning
+marquee
+entrance canopy
+staircase
+fire escape
+external stairs
+ramp
+handrail
+railing
+fence
+gate
+metal gate
+shutter
+roller shutter
+security grille
+glass railing
+balustrade
+loading dock
+service entrance
+emergency exit
+fire exit door
+basement entrance
+cellar hatch
+garage entrance
+parking garage entrance
+elevator entrance
+elevator door
+building number
+street number
+address plaque
+name plaque
+architectural ornament
+decorative ornament
+facade ornament
+decorative molding
+mosaic facade
+wall relief
+wall sculpture
+statue
+sculpture
+fountain
+water feature
+clock tower
+building clock
+flagpole
+flag
+banner
+hanging sign
+
+# ADVERTISING, SIGNS, DISPLAYS AND PANELS
+billboard
+large billboard
+digital billboard
+advertising billboard
+advertising panel
+street advertising panel
+advertising display
+digital display
+LED display
+LED screen
+large outdoor screen
+video wall
+electronic sign
+electronic message board
+electronic timetable
+public information display
+information screen
+information board
+notice board
+bulletin board
+message board
+menu board
+digital menu board
+shop sign
+store sign
+street sign
+road sign
+traffic sign
+direction sign
+wayfinding sign
+street name sign
+building name sign
+business name sign
+neon sign
+illuminated sign
+lightbox sign
+hanging sign
+projecting sign
+wall-mounted sign
+freestanding sign
+A-frame sign
+sandwich board
+shop banner
+advertising banner
+event banner
+poster
+advertising poster
+movie poster
+event poster
+public notice
+paper notice
+flyer
+sticker
+graffiti
+wall mural
+shop logo
+brand logo
+symbol sign
+warning sign
+safety sign
+prohibition sign
+parking sign
+bus stop sign
+train station sign
+platform sign
+street map board
+tourist information sign
+street directory
+building directory
+floor directory
+digital kiosk display
+interactive kiosk screen
+touchscreen kiosk
+ticket vending machine
+ticket machine
+ATM
+cash machine
+payment terminal
+self-service terminal
+check-in kiosk
+information kiosk
+public telephone booth
+telephone kiosk
+advertising totem
+digital advertising totem
+poster frame
+menu frame
+display case
+shop display
+product display
+window display
+retail display stand
+exhibition panel
+wall-mounted panel
+electrical control panel
+control panel
+switch panel
+intercom panel
+door entry panel
+call button panel
+access control panel
+alarm panel
+fire alarm panel
+building control panel
+solar panel
+electrical panel
+distribution panel
+utility panel
+service panel
+inspection panel
+access hatch
+metal access panel
+wall vent panel
+
+# CAMERAS, LIGHTS AND ELECTRONICS
 security camera
+surveillance camera
+CCTV camera
+dome camera
+bullet camera
+PTZ camera
+traffic camera
+speed camera
+doorbell camera
+camera housing
+camera mount
+camera pole
 street lamp
+street light
+lamp post
+light pole
+utility pole
+electricity pole
+telephone pole
+power pole
+overhead wire
+power line
+electrical cable
+cable bundle
+junction box
+electrical junction box
+utility box
+electrical cabinet
+utility cabinet
+traffic control cabinet
+street control cabinet
+telecommunications cabinet
+network cabinet
+meter box
+electric meter
+water meter
+gas meter
+cable box
+fiber optic box
+transformer
+electrical transformer
+power transformer
+street transformer
+electrical substation
+switch box
+fuse box
+circuit breaker box
+electric socket
+outdoor outlet
+electrical conduit
+cable tray
+wire tray
+antenna
+cellular antenna
+mobile phone antenna
+radio antenna
+satellite dish
+wifi antenna
+wireless access point
+router
+speaker
+public address speaker
+loudspeaker
+alarm siren
+warning beacon
+flashing beacon
+traffic signal controller
+traffic sensor
+motion sensor
+air quality sensor
+weather sensor
+street clock
+digital clock
+wall clock
+electric sign
+LED strip
+light fixture
+wall light
+street light fixture
+floodlight
+spotlight
+security light
+emergency light
+neon lighting
+decorative lighting
+projector
+outdoor projector
+electronic device
+electronic box
+electronic equipment
+
+# STREET FURNITURE AND PUBLIC SPACE
 bench
-trash can
-planter
-bollard
+park bench
+metal bench
+stone bench
+picnic table
+outdoor table
+chair
+public chair
+bar stool
+bus stop shelter
+bus shelter
+tram shelter
+street shelter
+shelter roof
+public toilet
+portable toilet
+toilet block
+drinking fountain
+water fountain
+public fountain
+hydrant
 fire hydrant
+water hydrant
+water valve
+water valve cover
+manhole cover
+sewer cover
+drain cover
+drain grate
+storm drain
+gutter drain
+street drain
+grate
+utility cover
+inspection cover
+bollard
+metal bollard
+concrete bollard
+retractable bollard
+parking bollard
+street barrier
+pedestrian barrier
+crowd control barrier
+metal railing
+fence
+guardrail
+handrail
+bike rack
+bicycle stand
+scooter parking rack
+trash can
+rubbish bin
+recycling bin
+street litter bin
+ashtray
+planter
+flower planter
+large flower pot
+tree planter
+plant pot
+raised flower bed
+tree grate
+tree guard
+tree
+street tree
+palm tree
+shrub
+hedge
+flower bed
+grass patch
+public art
+sculpture
+statue
+monument
+memorial
+decorative pole
+flagpole
+flag
+street banner
+street clock
+mailbox
+post box
+parcel locker
+parcel collection box
+vending machine
+snack machine
+drink vending machine
+ticket machine
+parking meter
+public telephone
+newspaper box
+book exchange box
+street map
+wayfinding pillar
+information pillar
+signpost
+direction post
+street name plate
+waste container
+dumpster
+skip container
+construction skip
+shopping cart
+shopping trolley
+delivery box
+parcel box
+bollard light
+public seating
+bus stop pole
+bike sharing station
+scooter sharing station
+electric vehicle charging station
+EV charger
+
+# RETAIL, SERVICES AND PUBLIC BUSINESS DETAILS
+shop
+convenience store
+supermarket
+grocery store
+bakery
+cafe
+restaurant
+fast food restaurant
+pharmacy
+bank
+ATM booth
+hotel entrance
+restaurant entrance
+shop entrance
+market stall
+street market stall
+food cart
+food truck
+street vendor cart
+coffee cart
+ice cream cart
+flower stall
+newsstand
+kiosk
+small retail booth
+ticket office
+ticket counter
+service counter
+reception desk
+security desk
+shop counter
+cash register
+checkout counter
+shopping basket
+shopping bag
+product shelf
+shelf display
+refrigerator display
+drink cooler
+outdoor refrigerator
+ice cream freezer
+store refrigerator
+menu stand
+chalkboard menu
+price sign
+sale sign
+promotional display
+shopping window
+shop shutter
+shop awning
+restaurant terrace
+outdoor dining table
+patio heater
+queue barrier
+stanchion
+rope barrier
+store entrance mat
+
+# CONSTRUCTION, MAINTENANCE AND INDUSTRIAL DETAILS
+scaffolding
+construction scaffold
+construction platform
+construction crane
+tower crane
+mobile crane
+cherry picker
+forklift
+pallet
+wooden pallet
+construction barrier
+temporary fence
+construction fence
+warning tape
+roadworks sign
+construction sign
+work zone sign
+traffic cone
+portable road sign
+temporary traffic light
+cement mixer
+wheelbarrow
+ladder
+extension ladder
+toolbox
+tool cabinet
+storage cabinet
+metal cabinet
+service cabinet
+industrial machine
+generator
+portable generator
+compressor
+air compressor
+water pump
+pump housing
+pipe
+water pipe
+gas pipe
+steam pipe
+metal pipe
+pipe valve
+valve wheel
+industrial valve
+pressure gauge
+water tank
+storage tank
+fuel tank
+ventilation fan
+extractor fan
+air vent
+exhaust pipe
+duct
+ventilation duct
+inspection hatch
+access hatch
+manhole
+drain
+sewer grate
+electrical conduit
+cable spool
+hose reel
+fire extinguisher
+fire hose cabinet
+fire alarm box
+fire call point
+emergency call box
+first aid box
+safety cabinet
+warning beacon
+industrial light
+work light
+security barrier
+metal grille
+loading ramp
+loading bay
+shipping container
+storage container
+pallet stack
+trash skip
+waste bin
+recycling container
+
+# SMALL OBJECTS AND STREET CLUTTER
+bottle
+plastic bottle
+glass bottle
+cup
+paper cup
+can
+aluminum can
+plastic bag
+paper bag
+cardboard box
+parcel
+package
+newspaper
+book
+magazine
+paper
+cardboard
+plastic container
+food wrapper
+takeaway container
+food tray
+napkin
+tissue
+cigarette butt
+cigarette bin
+lighter
+key
+keychain
+wallet
+phone
+mobile phone
+headphones
+earbuds
+watch
+sunglasses
+hat
+cap
+scarf
+glove
+shoe
+sneaker
 backpack
 handbag
 suitcase
+shopping bag
 umbrella
-sculpture
-statue
-flag
-antenna
-vending machine
-bus stop shelter
-street barrier
-fence
+folding chair
+folding table
+ball
+toy
+skateboard
+roller skate
+helmet
+bicycle helmet
+lock
+chain
+rope
+wooden crate
+plastic crate
+storage box
+bucket
+mop bucket
+broom
+brush
+dustpan
+cleaning cart
+street cleaning machine
+hose
+sprinkler
+plant pot
 flower pot
-speaker
-electrical control panel
-wall-mounted panel
-building entrance
-street furniture
+small stone
+brick
+concrete block
+metal plate
+metal sheet
+wooden board
+wood plank
+rubber mat
+doormat
+floor mat
+sign stand
+display stand
+poster stand
+tripod
+camera tripod
+microphone
+microphone stand
+portable speaker
+megaphone
+bin bag
+trash bag
+
+# PARKS, NATURE AND WEATHER
+tree
+tree trunk
+branch
+leaf
+palm leaf
+bush
+shrub
+hedge
+flower
+flower bed
+flower pot
+grass
+grass patch
+vine
+climbing plant
+planter
+hanging plant
+street planter
+park
+garden
+fountain
+pond
+bird
+pigeon
+seagull
+cat
+dog
+dog leash
+bird nest
+bird feeder
+insect hotel
+weather station
+rain gauge
+wind sensor
+weather vane
+flag
+wind sock
+snow pile
+puddle
+water puddle
+wet pavement
+ice patch
+mud patch
+drainage channel
+water channel
+stream
+rock
+boulder
+gravel pile
+sand pile
+soil pile
+fallen branch
+fallen leaf
+tree root
+tree grate
+tree guard
+plant support
+irrigation pipe
+sprinkler head
+garden hose
+watering can
+compost bin
+
+# ART, DECORATION AND ODD DETAILS
+street art
+graffiti
+wall mural
+mosaic
+tile pattern
+decorative tile
+decorative facade
+decorative molding
+architectural detail
+stone carving
+wall carving
+bas relief
+ornament
+decorative ornament
+metal ornament
+hanging ornament
+wind chime
+wind sculpture
+kinetic sculpture
+art installation
+public art installation
+statue
+sculpture
+monument
+memorial plaque
+commemorative plaque
+wall plaque
+decorative sign
+neon artwork
+light sculpture
+colored glass
+stained glass
+decorative railing
+wrought iron decoration
+weather vane
+clock face
+mechanical clock
+bell
+church bell
+bell tower
+flag decoration
+hanging lantern
+lantern
+paper lantern
+street decoration
+seasonal decoration
+holiday lights
+string lights
+garland
+wreath
+flower basket
+hanging basket
+decorative planter
+painted door
+painted shutter
+decorative grille
+metal lattice
+wooden lattice
+ceramic tile
+patterned window
+sculpted column
+carved column
+unusual rooftop object
+unusual street object
+unusual wall fixture
+unknown street fixture
+unusual machine
+odd little object

@@ -19,7 +19,8 @@ def _build_detector(
     max_detections: int,
     confidence_threshold: float,
     prompt_file: str | Path | None = None,
-    text_threshold: float = 0.25,
+    text_threshold: float = 0.20,
+    prompt_batch_size: int = 64,
 ):
     if backend == "shapes":
         if model_path is not None or prompt_file is not None:
@@ -48,6 +49,7 @@ def _build_detector(
             box_threshold=confidence_threshold,
             text_threshold=text_threshold,
             max_detections=max_detections,
+            prompt_batch_size=prompt_batch_size,
         )
         return detector.detect
 
@@ -65,7 +67,8 @@ def process_image(
     model_path: str | Path | None = None,
     confidence_threshold: float = 0.25,
     prompt_file: str | Path | None = None,
-    text_threshold: float = 0.25,
+    text_threshold: float = 0.20,
+    prompt_batch_size: int = 64,
 ) -> int:
     frame = cv2.imread(str(source), cv2.IMREAD_COLOR)
     if frame is None:
@@ -73,7 +76,7 @@ def process_image(
 
     detect = _build_detector(
         backend, model_path, min_area, max_detections, confidence_threshold,
-        prompt_file, text_threshold,
+        prompt_file, text_threshold, prompt_batch_size,
     )
     detections = detect(frame)
     for object_id, detection in enumerate(detections, start=1):
@@ -99,7 +102,8 @@ def process_stream(
     model_path: str | Path | None = None,
     confidence_threshold: float = 0.25,
     prompt_file: str | Path | None = None,
-    text_threshold: float = 0.25,
+    text_threshold: float = 0.20,
+    prompt_batch_size: int = 64,
 ) -> int:
     """Process a video file or camera index one frame at a time."""
     capture = cv2.VideoCapture(source)
@@ -108,7 +112,7 @@ def process_stream(
 
     detect = _build_detector(
         backend, model_path, min_area, max_detections, confidence_threshold,
-        prompt_file, text_threshold,
+        prompt_file, text_threshold, prompt_batch_size,
     )
     writer = None
     frame_count = 0
