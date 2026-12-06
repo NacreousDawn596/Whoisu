@@ -186,6 +186,7 @@ def process_stream(
     writer = None
     frame_count = 0
     detector_calls = 0
+    model_passes_total = 0
     detector_seconds = 0.0
     flow_seconds = 0.0
     render_seconds = 0.0
@@ -217,6 +218,8 @@ def process_stream(
                 detections = detect(frame)
                 detector_seconds += time.perf_counter() - stage_started
                 detector_calls += 1
+                detector_owner = getattr(detect, "__self__", None)
+                model_passes_total += getattr(detector_owner, "last_passes", 1)
                 flow.reset()
             else:
                 stage_started = time.perf_counter()
@@ -271,7 +274,7 @@ def process_stream(
                 ("video write", write_seconds),
             ],
             total_seconds,
-            detector_calls,
+            model_passes_total,
         )
         if frame_count:
             print(f"  average FPS         {frame_count / max(total_seconds, 1e-9):8.2f}")
