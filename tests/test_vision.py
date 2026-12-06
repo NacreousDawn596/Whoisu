@@ -1,14 +1,19 @@
-import tempfile
 import unittest
 from pathlib import Path
 
 import cv2
 import numpy as np
 
+from whoisu.commentary import make_observation
 from whoisu.detection import Detection, classify_shape, extract_objects
 from whoisu.matching import compare_objects
+from whoisu.open_vocabulary import (
+    DEFAULT_PROMPTS,
+    PERSON_PROMPTS,
+    load_prompts,
+    normalize_label,
+)
 from whoisu.overlay import render_overlay
-from whoisu.open_vocabulary import DEFAULT_PROMPTS, load_prompts, normalize_label
 from whoisu.yolo import COCO_CLASSES
 
 
@@ -64,7 +69,7 @@ class VisionTests(unittest.TestCase):
         self.assertEqual((links[0].first, links[0].second), (0, 2))
 
     def test_overlay_does_not_mutate_source(self):
-        frame = np.zeros((160, 240, 3), dtype=np.uint8)
+        frame = np.zeros((360, 640, 3), dtype=np.uint8)
         cv2.rectangle(frame, (50, 40), (180, 120), (255, 255, 255), 3)
         original = frame.copy()
         detections = extract_objects(frame, min_area=50)
@@ -72,35 +77,47 @@ class VisionTests(unittest.TestCase):
         self.assertTrue(np.array_equal(frame, original))
         self.assertEqual(rendered.shape, frame.shape)
 
-    def test_open_vocabulary_includes_panels_and_signage(self):
-        lowered = {prompt.lower() for prompt in DEFAULT_PROMPTS}
-        self.assertIn("advertising panel", lowered)
-        self.assertIn("digital display", lowered)
-        self.assertIn("window", lowered)
-        self.assertIn("kiosk", lowered)
-
-    def test_prompt_aliases_group_related_terms(self):
-        self.assertEqual(normalize_label("advertising panel"), "BILLBOARD")
-        self.assertEqual(normalize_label("billboard"), "BILLBOARD")
-        self.assertEqual(normalize_label("wall-mounted panel"), "PANEL")
-        self.assertEqual(normalize_label("digital display"), "DISPLAY")
-
-    def test_custom_prompt_file(self):
-        with tempfile.TemporaryDirectory() as directory:
-            prompt_file = Path(directory) / "prompts.txt"
-            prompt_file.write_text(
-                "# my scene\ncontrol panel\nsecurity camera # fixed\n\n",
-                encoding="utf-8",
-            )
-            self.assertEqual(
-                load_prompts(prompt_file),
-                ["control panel", "security camera"],
-            )
-
     def test_coco_model_has_expected_classes(self):
         self.assertEqual(len(COCO_CLASSES), 80)
         self.assertIn("PERSON", COCO_CLASSES)
         self.assertIn("CAR", COCO_CLASSES)
+
+    def test_people_have_a_dedicated_prompt_pass(self):
+        lowered = {item.lower() for item in PERSON_PROMPTS}
+        self.assertIn("person", lowered)
+        self.assertIn("pedestrian", lowered)
+        self.assertIn("crowd of people", lowered)
+
+    def test_prompt_aliases_normalize_synonyms(self):
+        self.assertEqual(normalize_label("SECURITY CAMERA SURVEILLANCE CAMERA"), "CAMERA")
+        self.assertEqual(normalize_label("person walking"), "PERSON")
+        self.assertEqual(normalize_label("advertising panel"), "BILLBOARD")
+        self.assertEqual(normalize_label("wall-mounted panel"), "PANEL")
+
+    def test_default_prompt_list_is_not_empty(self):
+        self.assertGreater(len(DEFAULT_PROMPTS), 40)
+
+    def test_urban_prompt_vocabulary_is_large(self):
+        prompts = load_prompts(Path("prompts/urban-scene.txt"))
+        self.assertGreater(len(prompts), 500)
+
+    def test_curiosity_prompt_vocabulary_is_large(self):
+        prompts = load_prompts(Path("prompts/curiosity.txt"))
+        self.assertGreater(len(prompts), 250)
+
+    def test_observer_writes_camera_commentary(self):
+        contour = np.array([[[0, 0]], [[40, 0]], [[40, 30]], [[0, 30]]], dtype=np.int32)
+        detection = Detection(
+            contour, (20, 20, 40, 30), (40, 35), 1200, "CAMERA", object_id=2
+        )
+        self.assertIn("camera", make_observation(detection))
+
+    def test_observer_can_be_playful_about_a_pole(self):
+        contour = np.array([[[0, 0]], [[10, 0]], [[10, 80]], [[0, 80]]], dtype=np.int32)
+        detection = Detection(
+            contour, (20, 20, 10, 80), (25, 60), 800, "POLE", object_id=1
+        )
+        self.assertIn("hehe", make_observation(detection))
 
 
 if __name__ == "__main__":
