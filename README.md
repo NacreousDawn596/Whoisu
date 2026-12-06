@@ -36,7 +36,37 @@ python -m whoisu image street.jpg -o street-hud.png \
 
 This is a fixed-vocabulary detector. It cannot be prompted to discover arbitrary panel types or unusual objects.
 
-## 3. Open-vocabulary scene observer (Grounding DINO)
+## 3. Fast open-vocabulary detection (YOLO-World)
+
+**Recommended for everyday scans, especially on CPU.** YOLO-World accepts custom text classes and encodes the selected vocabulary once when the detector is initialized. It then uses a single object-detector pass per image instead of running Grounding DINO once for each prompt batch. Ultralytics documents this as a prompt-then-detect workflow with cached/offline vocabulary embeddings.
+
+Install on NixOS:
+
+```bash
+nix develop .#yolo-world
+
+# Keep Nix-provided Python, PyTorch, torchvision and OpenCV visible.
+python -m venv --system-site-packages .venv-yolo-world
+source .venv-yolo-world/bin/activate
+pip install -r requirements-yolo-world.txt
+```
+
+Run your existing curiosity list:
+
+```bash
+python -m whoisu image input.jpg -o fast-scan.png \
+  --backend yolo-world \
+  --prompts-file prompts/curiosity.txt \
+  --scan-profile fast \
+  --timings \
+  --preview
+```
+
+The default checkpoint is `yolov8s-worldv2.pt`; Ultralytics downloads and caches it on the first run. Select a different checkpoint with `--model`. YOLO-World supports text prompts, but it is not identical to Grounding DINO: detections and recall on small, unusual, or subtle objects may differ. Use Grounding DINO when the fastest path misses something important.
+
+YOLO-World is distributed through Ultralytics. Review the applicable Ultralytics software and model licensing terms before redistributing or using it commercially. WHOISU does not bundle the checkpoint.
+
+## 4. Detailed open-vocabulary detection (Grounding DINO)
 
 This mode accepts text prompts and can look for advertising panels, displays, signs, doors, windows, public infrastructure, architectural details, street clutter, and unusual objects beyond the fixed COCO label set.
 
@@ -46,11 +76,11 @@ The people search is separate from the main vocabulary scan. It uses a lower box
 
 Large vocabulary files are useful for discovery, but they are expensive to run exhaustively. WHOISU now supports three scan profiles:
 
-- `fast` (default): sample 72 phrases evenly across the entire vocabulary, so every section still contributes.
-- `balanced`: sample 192 phrases.
-- `deep`: scan every phrase in the file.
+- `fast` (default for Grounding DINO): sample 36 phrases evenly across the vocabulary plus core scene terms. It uses a smaller 512-pixel shortest-edge input and skips the separate pedestrian crop passes.
+- `balanced`: sample 128 phrases plus core scene terms, at a 640-pixel shortest edge, with dedicated pedestrian crops.
+- `deep`: scan every phrase at the original 800-pixel shortest edge, with the dedicated pedestrian crops and a full-frame people pass.
 
-The dedicated people pass still runs separately. Fast and balanced profiles skip the extra full-frame people pass and use two enlarged lower-frame crops.
+Balanced and deep profiles use two enlarged lower-frame pedestrian crops. Fast mode puts person/pedestrian prompts directly into its main pass to avoid two extra model forwards.
 
 ```bash
 # Fast everyday scan
@@ -123,7 +153,7 @@ a decorative object on a rooftop
 
 ### Performance note
 
-More prompts mean more model passes. Use `fast` for most work and `deep` for a deliberate still-image sweep. The curiosity vocabulary is especially expensive when scanned exhaustively.
+More prompts mean more model passes. Use YOLO-World for the speed-oriented workflow, Grounding DINO fast for a lighter version of the existing pipeline, and Grounding DINO deep for deliberate exhaustive still-image scans. More prompt batches and larger input sizes increase Grounding DINO runtime.
 
 ## Observer commentary and HUD
 
@@ -170,15 +200,17 @@ Video is processed sequentially, one frame at a time. By default the semantic de
 
 ## CLI options
 
-- `--backend shapes|yolo|grounding-dino`: select the detector.
+- `--backend shapes|yolo|yolo-world|grounding-dino`: select the detector.
 - `--model`: YOLO ONNX file or local/Hugging Face Grounding DINO model ID.
 - `--prompts-file`: text file of open-vocabulary prompts, one per line.
-- `--confidence`: YOLO confidence or Grounding DINO box threshold (default 0.25).
+- `--confidence`: YOLO / YOLO-World confidence or Grounding DINO box threshold (default 0.18).
 - `--text-threshold`: Grounding DINO text threshold (default 0.20).
 - `--prompt-batch-size`: maximum phrases per caption batch; tokenizer budget is also enforced (default 64).
-- `--scan-profile fast|balanced|deep`: select 72, 192, or all prompt phrases.
+- `--scan-profile fast|balanced|deep`: choose a representative small, medium, or full vocabulary scan. YOLO-World encodes its selected vocabulary once; Grounding DINO runs one or more prompt batches.
 - `--detect-every`: video/camera only; run the full model every N frames (default 3). Intermediate boxes are moved using optical flow.
 - `--max-detections`: maximum detections returned per frame (default 120).
+- `--timings`: print image/model setup, detection, HUD rendering, file-write, and total times; video also reports average FPS and detector-call counts.
+- `WHOISU_TORCH_THREADS`: override the conservative CPU PyTorch thread count (for example, `WHOISU_TORCH_THREADS=4`).
 - `--similarity`: maximum log-aspect-ratio distance for similarity links; lower is stricter.
 - `--no-links`: hide similarity connections.
 - `--min-area`: minimum contour area for geometric mode.

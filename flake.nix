@@ -23,6 +23,13 @@
             ps.safetensors
             ps.pillow
           ]);
+          yoloWorldPython = pkgs.python312.withPackages (ps: [
+            ps.numpy
+            ps.opencv4
+            ps.torch
+            ps.torchvision
+            ps.pillow
+          ]);
           commonPackages = [
             pkgs.ffmpeg
             pkgs.pkg-config
@@ -42,7 +49,17 @@
             shellHook = ''
               export PYTHONPATH="$PWD''${PYTHONPATH:+:$PYTHONPATH}"
               echo "WHOISU open-vocabulary shell ready (PyTorch CPU build)"
-              echo "Run: python -m whoisu image input.jpg --backend grounding-dino"
+              echo "Grounding DINO: python -m whoisu image input.jpg --backend grounding-dino"
+            '';
+          };
+
+          yolo-world = pkgs.mkShell {
+            packages = [ yoloWorldPython ] ++ commonPackages;
+            shellHook = ''
+              export PYTHONPATH="$PWD''${PYTHONPATH:+:$PYTHONPATH}"
+              echo "WHOISU YOLO-World shell ready (PyTorch CPU build)"
+              echo "Create a venv and install: pip install -r requirements-yolo-world.txt"
+              echo "Run: python -m whoisu image input.jpg --backend yolo-world"
             '';
           };
         });

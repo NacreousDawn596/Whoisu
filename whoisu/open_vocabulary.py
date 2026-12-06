@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections import defaultdict
 from pathlib import Path
 import re
+import time
 
 import cv2
 import numpy as np
@@ -149,7 +150,13 @@ def load_prompts(prompt_file: str | Path | None = None) -> list[str]:
     return prompts
 
 
-PROFILE_LIMITS = {"fast": 72, "balanced": 192, "deep": None}
+PROFILE_LIMITS = {"fast": 36, "balanced": 128, "deep": None}
+
+CORE_SCENE_PROMPTS = (
+    "person", "pedestrian", "car", "bus", "bicycle",
+    "traffic light", "billboard", "digital display", "window",
+    "door", "sign", "panel",
+)
 
 
 def select_profile_prompts(prompts: list[str], profile: str) -> list[str]:
@@ -207,14 +214,17 @@ class GroundingDINODetector:
         self.torch = torch
         self.all_prompts = load_prompts(prompt_file)
         self.scan_profile = scan_profile
-        self.prompts = select_profile_prompts(self.all_prompts, scan_profile)
+        selected = select_profile_prompts(self.all_prompts, scan_profile)
+        self.prompts = list(dict.fromkeys((*CORE_SCENE_PROMPTS, *selected)))
         self.box_threshold = box_threshold
         self.text_threshold = text_threshold
         self.person_box_threshold = min(box_threshold, 0.18)
         self.person_text_threshold = min(text_threshold, 0.15)
         self.max_detections = max_detections
         self.prompt_batch_size = prompt_batch_size
-        self.detect_people = detect_people
+        # Fast mode includes person/pedestrian in its single main pass. Avoid
+        # the two extra crop forwards unless the user chooses a wider scan.
+        self.detect_people = detect_people and scan_profile != "fast"
 
         if torch.cuda.is_available():
             self.device = torch.device("cuda")
@@ -223,11 +233,37 @@ class GroundingDINODetector:
         else:
             self.device = torch.device("cpu")
 
+        started = time.perf_counter()
         self.processor = AutoProcessor.from_pretrained(model_id)
+        image_sizes = {
+            "fast": {"shortest_edge": 512, "longest_edge": 768},
+            "balanced": {"shortest_edge": 640, "longest_edge": 1024},
+            "deep": {"shortest_edge": 800, "longest_edge": 1333},
+        }
+        image_processor = getattr(self.processor, "image_processor", None)
+        if image_processor is not None:
+            image_processor.size = image_sizes[scan_profile]
         self.prompt_batches = self._make_prompt_batches(self.prompts)
         self.model = AutoModelForZeroShotObjectDetection.from_pretrained(model_id)
         self.model.to(self.device)
         self.model.eval()
+        if self.device.type == "cpu":
+            import os
+            cpu_count = os.cpu_count() or 4
+            threads = int(os.environ.get(
+                "WHOISU_TORCH_THREADS", str(min(8, max(1, cpu_count // 2)))
+            ))
+            threads = max(1, threads)
+            torch.set_num_threads(threads)
+            try:
+                torch.set_num_interop_threads(1)
+            except RuntimeError:
+                # PyTorch only permits setting inter-op threads before parallel
+                # work starts; an embedding application may have initialized it.
+                pass
+        self.load_seconds = time.perf_counter() - started
+        self.last_detect_seconds = 0.0
+        self.last_passes = 0
 
     def _make_prompt_batches(self, prompts: list[str]) -> list[list[str]]:
         """Pack prompts under both a phrase-count and tokenizer token budget."""
@@ -265,6 +301,7 @@ class GroundingDINODetector:
 
         height, width = image_rgb.shape[:2]
         image = Image.fromarray(image_rgb)
+        self.last_passes += 1
         inputs = self.processor(
             images=image,
             text=[prompts],
@@ -336,9 +373,9 @@ class GroundingDINODetector:
         """Find pedestrians in two enlarged lower-frame crops.
 
         The previous implementation also ran a full-frame person pass. For
-        street scenes this duplicated much of the crop work, so the fast path
-        now runs just the two overlapping lower crops. Deep mode adds a full
-        frame pass for people outside the pedestrian area.
+        street scenes this duplicated much of the crop work. Fast mode skips
+        this method and includes person prompts in the main scan; balanced and
+        deep modes use two overlapping lower crops. Deep adds a full-frame pass.
         """
         height, width = frame.shape[:2]
         rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
@@ -407,6 +444,8 @@ class GroundingDINODetector:
         if frame is None or frame.size == 0:
             return []
 
+        detect_started = time.perf_counter()
+        self.last_passes = 0
         candidates: list[Detection] = []
         if self.detect_people:
             candidates.extend(self._person_pass(frame))
@@ -423,4 +462,6 @@ class GroundingDINODetector:
                 )
             )
 
-        return self._deduplicate(candidates)
+        result = self._deduplicate(candidates)
+        self.last_detect_seconds = time.perf_counter() - detect_started
+        return result
