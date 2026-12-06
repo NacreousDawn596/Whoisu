@@ -11,6 +11,7 @@ from .overlay import render_overlay
 from .tracking import CentroidTracker
 from .yolo import YOLOONNXDetector
 from .open_vocabulary import GroundingDINODetector
+from .yolo_world import YOLOWorldDetector
 
 
 def _build_detector(
@@ -38,6 +39,16 @@ def _build_detector(
             model_path,
             confidence_threshold=confidence_threshold,
             max_detections=max_detections,
+        )
+        return detector.detect
+
+    if backend == "yolo-world":
+        detector = YOLOWorldDetector(
+            model_id=model_path,
+            prompt_file=prompt_file,
+            confidence_threshold=confidence_threshold,
+            max_detections=max_detections,
+            scan_profile=scan_profile,
         )
         return detector.detect
 
