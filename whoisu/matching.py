@@ -26,9 +26,9 @@ def _aspect_distance(a: Detection, b: Detection) -> float:
 
 def _relative_distance(a: Detection, b: Detection) -> float:
     """Distance in characteristic object widths, independent of image size."""
-    size_a = math.sqrt(max(a.area, 1.0))
-    size_b = math.sqrt(max(b.area, 1.0))
-    scale = max(size_a, size_b, 24.0)
+    size_a = max(a.bbox[2], a.bbox[3])
+    size_b = max(b.bbox[2], b.bbox[3])
+    scale = max(float(size_a), float(size_b), 24.0)
     return math.dist(a.center, b.center) / scale
 
 
