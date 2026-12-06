@@ -251,7 +251,7 @@ class GroundingDINODetector:
             import os
             cpu_count = os.cpu_count() or 4
             threads = int(os.environ.get(
-                "WHOISU_TORCH_THREADS", str(min(8, max(2, cpu_count // 2)))
+                "WHOISU_TORCH_THREADS", str(min(8, max(1, cpu_count // 2)))
             ))
             threads = max(1, threads)
             torch.set_num_threads(threads)
