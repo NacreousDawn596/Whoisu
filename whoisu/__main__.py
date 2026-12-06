@@ -34,7 +34,7 @@ def build_parser() -> argparse.ArgumentParser:
                                     help="Grounding DINO text threshold.")
         command_parser.add_argument("--min-area", type=float, default=180.0,
                                     help="Minimum contour area (shapes backend only).")
-        command_parser.add_argument("--max-detections", type=int, default=120)\n        command_parser.add_argument("--prompt-batch-size", type=int, default=24,\n                                    help="Open-vocabulary phrases per model pass; smaller uses more passes.")
+        command_parser.add_argument("--max-detections", type=int, default=120)\n        command_parser.add_argument("--prompt-batch-size", type=int, default=64,\n                                    help="Open-vocabulary phrases per model pass; smaller uses more passes.")
         command_parser.add_argument("--similarity", type=float, default=0.22,
                                     help="Maximum cv2.matchShapes distance; lower is stricter.")
         command_parser.add_argument("--no-links", action="store_true")
