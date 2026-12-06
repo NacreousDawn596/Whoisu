@@ -119,6 +119,69 @@ class VisionTests(unittest.TestCase):
         )
         self.assertIn("hehe", make_observation(detection))
 
+    def test_similar_panels_get_a_local_family_link(self):
+        contour = np.array(
+            [[[0, 0]], [[59, 0]], [[59, 29]], [[0, 29]]],
+            dtype=np.int32,
+        )
+        detections = [
+            Detection(contour, (100, 100, 60, 30), (130, 115), 1800, "PANEL"),
+            Detection(contour.copy(), (235, 108, 60, 30), (265, 123), 1800, "PANEL"),
+        ]
+        links = compare_objects(detections)
+        self.assertEqual(len(links), 1)
+        self.assertEqual((links[0].first, links[0].second), (0, 1))
+
+    def test_similarity_links_do_not_jump_across_the_whole_scene(self):
+        contour = np.array(
+            [[[0, 0]], [[39, 0]], [[39, 19]], [[0, 19]]],
+            dtype=np.int32,
+        )
+        detections = [
+            Detection(contour, (30, 80, 40, 20), (50, 90), 800, "DISPLAY"),
+            Detection(contour.copy(), (850, 80, 40, 20), (870, 90), 800, "DISPLAY"),
+        ]
+        self.assertEqual(compare_objects(detections), [])
+
+    def test_people_are_grouped_without_similarity_spaghetti(self):
+        contour = np.array(
+            [[[0, 0]], [[19, 0]], [[19, 39]], [[0, 39]]],
+            dtype=np.int32,
+        )
+        detections = [
+            Detection(contour, (100, 200, 20, 40), (110, 220), 800, "PERSON"),
+            Detection(contour.copy(), (125, 202, 20, 40), (135, 222), 800, "PERSON"),
+            Detection(contour.copy(), (150, 201, 20, 40), (160, 221), 800, "PERSON"),
+        ]
+        self.assertEqual(compare_objects(detections), [])
+
+    def test_similarity_never_crosses_categories(self):
+        contour = np.array(
+            [[[0, 0]], [[59, 0]], [[59, 29]], [[0, 29]]],
+            dtype=np.int32,
+        )
+        detections = [
+            Detection(contour, (100, 100, 60, 30), (130, 115), 1800, "PANEL"),
+            Detection(contour.copy(), (165, 100, 60, 30), (195, 115), 1800, "DISPLAY"),
+        ]
+        self.assertEqual(compare_objects(detections), [])
+
+    def test_overlay_is_deterministic_and_keeps_frame_dimensions(self):
+        frame = np.zeros((420, 720, 3), dtype=np.uint8)
+        contour = np.array(
+            [[[0, 0]], [[59, 0]], [[59, 29]], [[0, 29]]],
+            dtype=np.int32,
+        )
+        detections = [
+            Detection(contour, (100, 100, 60, 30), (130, 115), 1800, "PANEL", object_id=1, confidence=0.92),
+            Detection(contour.copy(), (235, 108, 60, 30), (265, 123), 1800, "PANEL", object_id=2, confidence=0.88),
+        ]
+        first = render_overlay(frame, detections)
+        second = render_overlay(frame, detections)
+        self.assertEqual(first.shape, frame.shape)
+        self.assertTrue(np.array_equal(first, second))
+        self.assertGreater(int(np.count_nonzero(first)), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

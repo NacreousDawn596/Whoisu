@@ -102,11 +102,11 @@ More prompts mean more model passes. The large curiosity vocabulary is intended 
 
 The overlay has been redesigned around a cleaner layout:
 
-- Thin corner brackets and small object-ID tags instead of thick red rectangles and full-width red bars.
-- A compact upper-left status panel with object and people counts.
-- A right-side **THINGS I NOTICED** panel with short, sentence-like notes.
-- Repeated labels are summarized as groups; singleton categories can be called out as unusual.
-- Similarity connections are sparse and low-contrast to avoid visual clutter.
+- Thin corner brackets; object IDs are shown only for a limited set of high-priority detections.
+- A compact upper-left status panel and a small bottom-right field-notes card that stays off the main subject area.
+- Similarity links use a restrained family palette and connect only nearby objects of the same detected category.
+- Pairing compares bounding-box proportions and object-relative distance, not synthetic contour shapes.
+- Each object is linked at most once; people are summarized as a crowd instead of being connected into visual spaghetti.
 
 The notes use small deterministic templates based on the detected category, count, and simple bounding-box geometry. Examples include:
 
@@ -147,7 +147,7 @@ Video is processed sequentially, one frame at a time. IDs are associated between
 - `--text-threshold`: Grounding DINO text threshold (default 0.20).
 - `--prompt-batch-size`: maximum phrases per caption batch; tokenizer budget is also enforced (default 64).
 - `--max-detections`: maximum detections returned per frame (default 120).
-- `--similarity`: maximum Hu-moment distance for similarity links.
+- `--similarity`: maximum log-aspect-ratio distance for similarity links; lower is stricter.
 - `--no-links`: hide similarity connections.
 - `--min-area`: minimum contour area for geometric mode.
 
