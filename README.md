@@ -127,16 +127,18 @@ More prompts mean more model passes. Use `fast` for most work and `deep` for a d
 
 ## Observer commentary and HUD
 
-The overlay has been redesigned around a cleaner layout:
+The scene HUD uses a richer, layered layout while keeping the source image dominant:
 
-- Thin corner brackets; object IDs are shown only for a limited set of high-priority detections.
-- A compact upper-left status panel and a small bottom-right field-notes card that stays off the main subject area.
-- Family-coloured corner brackets replace the wall of red rectangles.
-- Similarity links use a restrained family palette and connect only nearby objects of the same detected category.
-- Pairing compares bounding-box proportions and object-relative distance; every object gets at most one link.
-- Only the highest-priority detections receive tiny ID tags, while the header still reports the full detection count.
-- People are summarized as a crowd instead of being connected into visual spaghetti.
-- Compact glass-style status and field-note cards keep the source image dominant.
+- A top-left identity/status module with object, people, family, connection, and scan-profile readouts.
+- A top-right family registry showing the most common detected categories and relative counts.
+- Thin family-coloured object frames, brighter corner brackets, and small category-aware ID callouts.
+- A bottom-right observer-notes panel with short natural-language observations.
+- A compact footer with scan mode, detection count, and similarity-link count.
+- Subtle viewfinder corners and calibration ticks around the frame.
+- Similarity links use family colours and connect nearby objects of the same category. Each object can take part in up to two links, with a total on-screen cap to keep connections readable.
+- People remain summarized as a crowd rather than linked into visual spaghetti.
+
+The renderer shows up to 90 detection frames and uses collision-aware placement for up to 34 object callouts. The family registry and observer notes are separate panels so the HUD feels populated without turning every detection into a large text box.
 
 The notes use small deterministic templates based on the detected category, count, and simple bounding-box geometry. Examples include:
 
