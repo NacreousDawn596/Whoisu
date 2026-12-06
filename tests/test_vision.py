@@ -17,6 +17,7 @@ from whoisu.open_vocabulary import (
 )
 from whoisu.overlay import render_overlay
 from whoisu.yolo import COCO_CLASSES
+from whoisu.yolo_world import ESSENTIAL_PROMPTS, prepare_world_prompts
 
 
 class VisionTests(unittest.TestCase):
@@ -189,8 +190,8 @@ class VisionTests(unittest.TestCase):
         fast = select_profile_prompts(prompts, "fast")
         balanced = select_profile_prompts(prompts, "balanced")
         deep = select_profile_prompts(prompts, "deep")
-        self.assertEqual(len(fast), 72)
-        self.assertEqual(len(balanced), 192)
+        self.assertEqual(len(fast), 36)
+        self.assertEqual(len(balanced), 128)
         self.assertEqual(len(deep), 900)
         self.assertEqual(fast[0], prompts[0])
         self.assertEqual(fast[-1], prompts[-1])
@@ -234,6 +235,26 @@ class VisionTests(unittest.TestCase):
         second = flow.propagate(frame, frame, first)
         self.assertEqual(len(first), 1)
         self.assertEqual(second, [])
+
+    def test_yolo_world_fast_vocabulary_contains_essential_objects(self):
+        prompts = prepare_world_prompts(Path("prompts/curiosity.txt"), "fast")
+        lowered = {item.lower() for item in prompts}
+        self.assertTrue(set(ESSENTIAL_PROMPTS).issubset(lowered))
+        self.assertLessEqual(len(prompts), 48)
+        self.assertIn("person", lowered)
+        self.assertIn("panel", lowered)
+        self.assertIn("billboard", lowered)
+
+    def test_yolo_world_balanced_profile_is_broader_than_fast(self):
+        fast = prepare_world_prompts(Path("prompts/urban-scene.txt"), "fast")
+        balanced = prepare_world_prompts(Path("prompts/urban-scene.txt"), "balanced")
+        self.assertGreater(len(balanced), len(fast))
+        self.assertIn("person", {item.lower() for item in balanced})
+
+    def test_yolo_world_prompt_list_deduplicates_core_classes(self):
+        prompts = prepare_world_prompts(None, "fast")
+        lowered = [item.lower() for item in prompts]
+        self.assertEqual(len(lowered), len(set(lowered)))
 
 
 if __name__ == "__main__":
