@@ -164,7 +164,7 @@ class GroundingDINODetector:
         box_threshold: float = 0.25,
         text_threshold: float = 0.20,
         max_detections: int = 100,
-        prompt_batch_size: int = 24,
+        prompt_batch_size: int = 64,
         detect_people: bool = True,
     ) -> None:
         try:
@@ -200,9 +200,34 @@ class GroundingDINODetector:
             self.device = torch.device("cpu")
 
         self.processor = AutoProcessor.from_pretrained(model_id)
+        self.prompt_batches = self._make_prompt_batches(self.prompts)
         self.model = AutoModelForZeroShotObjectDetection.from_pretrained(model_id)
         self.model.to(self.device)
         self.model.eval()
+
+    def _make_prompt_batches(self, prompts: list[str]) -> list[list[str]]:
+        """Pack prompts under both a phrase-count and tokenizer token budget."""
+        batches: list[list[str]] = []
+        current: list[str] = []
+        token_count = 0
+        tokenizer = self.processor.tokenizer
+
+        for phrase in prompts:
+            encoded = tokenizer(phrase, add_special_tokens=False)
+            phrase_tokens = len(encoded["input_ids"]) + 1  # separator token
+            if current and (
+                len(current) >= self.prompt_batch_size
+                or token_count + phrase_tokens > 220
+            ):
+                batches.append(current)
+                current = []
+                token_count = 0
+            current.append(phrase)
+            token_count += phrase_tokens
+
+        if current:
+            batches.append(current)
+        return batches
 
     def _infer(
         self,
@@ -344,13 +369,13 @@ class GroundingDINODetector:
         if self.detect_people:
             candidates.extend(self._person_pass(frame))
 
-        # Each caption remains comfortably below Grounding DINO's text-token
-        # budget. This prevents the tail of a large vocabulary being truncated.
-        for start in range(0, len(self.prompts), self.prompt_batch_size):
-            batch = self.prompts[start:start + self.prompt_batch_size]
+        # Each caption remains below Grounding DINO's text-token budget.
+        # This prevents the tail of a large vocabulary being silently truncated.
+        rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+        for batch in self.prompt_batches:
             candidates.extend(
                 self._infer(
-                    cv2.cvtColor(frame, cv2.COLOR_BGR2RGB),
+                    rgb,
                     batch,
                     self.box_threshold,
                     self.text_threshold,
