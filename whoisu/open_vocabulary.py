@@ -373,9 +373,9 @@ class GroundingDINODetector:
         """Find pedestrians in two enlarged lower-frame crops.
 
         The previous implementation also ran a full-frame person pass. For
-        street scenes this duplicated much of the crop work, so the fast path
-        now runs just the two overlapping lower crops. Deep mode adds a full
-        frame pass for people outside the pedestrian area.
+        street scenes this duplicated much of the crop work. Fast mode skips
+        this method and includes person prompts in the main scan; balanced and
+        deep modes use two overlapping lower crops. Deep adds a full-frame pass.
         """
         height, width = frame.shape[:2]
         rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
