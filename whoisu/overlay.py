@@ -495,5 +495,4 @@ def render_overlay(
                 (meter_x, meter_bottom - fill), ORANGE, 3, cv2.LINE_AA,
             )
             _text(output, "CV", (meter_x - 7, meter_top - 7), 0.27, CYAN)
-    _draw_frame_guides(output)
     return output
