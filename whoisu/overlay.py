@@ -271,8 +271,8 @@ def _draw_notes_panel(
             )
         if index < len(notes) - 1:
             cv2.line(
-                image, (x + 12, row_y + 21),
-                (x + panel_width - 12, row_y + 21),
+                image, (x + 12, row_y + 34),
+                (x + panel_width - 12, row_y + 34),
                 (38, 46, 55), 1, cv2.LINE_AA,
             )
 
