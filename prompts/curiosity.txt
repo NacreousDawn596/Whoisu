@@ -1,48 +1,468 @@
-# Extra discovery vocabulary for less-obvious street and architectural details.
-# Use this instead of, or alongside, urban-scene.txt by copying/combining terms.
-panel
-control panel
-electrical panel
+# WHOISU / CURIOSITY VOCABULARY
+# Less common details, overlooked infrastructure, and unusual objects.
+
+# HIDDEN INFRASTRUCTURE
 utility cabinet
-electrical cabinet
-junction box
-utility box
 traffic control cabinet
-advertising panel
-digital display
-menu board
-signboard
-information kiosk
-ticket machine
-vending machine
-security camera
-surveillance camera
-sensor
-street sensor
-speaker
-public address speaker
-satellite dish
-roof antenna
-air conditioning unit
-ventilation grille
-exhaust vent
-drain cover
+telecommunications cabinet
+electrical junction box
+fiber optic distribution box
+street electrical box
+water meter box
+gas meter box
+inspection hatch
+service hatch
+access hatch
+maintenance hatch
+wall access panel
+floor access panel
+utility access cover
 manhole cover
+sewer cover
+storm drain
 drain grate
-bollard
-street barrier
-parking meter
-bike rack
-street furniture
-decorative ornament
-sculpture
-statue
-mosaic
-decorative facade
-wall-mounted fixture
-light fixture
-street lamp
-awning
-canopy
-flagpole
-utility pole
+drain channel
+water valve
+gas valve
+pipe valve
+pressure gauge
+flow meter
+electric meter
+transformer box
+transformer
+cable conduit
+cable duct
+cable tray
+overhead cable
+wire bundle
+junction terminal
+outdoor socket
+weatherproof socket
+emergency power box
+generator housing
+pump housing
+ventilation duct
+exhaust grille
+air intake grille
+louver panel
+roof vent
+roof turbine ventilator
+extraction fan
+industrial fan
+cooling unit
+air conditioning compressor
+water tank
+roof tank
+solar water heater
+solar panel
+inverter box
+battery cabinet
+lightning rod
+grounding wire
+antenna mast
+radio antenna
+cell tower equipment
+satellite dish
+repeater box
+
+# CAMERAS, SENSORS AND SMALL ELECTRONICS
+dome security camera
+bullet security camera
+pan tilt zoom camera
+traffic monitoring camera
+license plate camera
+doorbell camera
+camera mounted on a wall
+camera mounted on a pole
+motion sensor
+infrared sensor
+occupancy sensor
+air quality sensor
+noise sensor
+weather sensor
+rain sensor
+temperature sensor
+parking sensor
+vehicle detector
+speed radar
+radar unit
+wireless access point
+wifi router
+network switch
+telecom antenna
+radio receiver
+public address speaker
+alarm siren
+warning beacon
+flashing light
+emergency call button
+help point
+intercom
+door intercom
+video intercom
+access card reader
+keypad
+door access reader
+security alarm panel
+fire alarm panel
+fire call point
+smoke detector
+heat detector
+sprinkler head
+fire extinguisher cabinet
+emergency stop button
+electrical switch
+fuse box
+breaker box
+control switch
+control console
+display terminal
+touchscreen terminal
+electronic kiosk
+digital sign controller
+
+# UNUSUAL CITY OBJECTS
+parking lock
+folding parking barrier
+retractable bollard
+decorative bollard
+anti-ram bollard
+street chess table
+public exercise machine
+outdoor gym equipment
+bike repair station
+bicycle pump station
+bike sharing dock
+scooter charging dock
+electric vehicle charger
+parcel locker
+smart locker
+newspaper vending box
+book exchange cabinet
+public book box
+street library
+lost property box
+donation box
+clothing donation bin
+recycling point
+battery recycling box
+glass recycling container
+clothes collection bin
+public ashtray
+cigarette disposal bin
+dog waste bag dispenser
+dog waste bin
+sanitizer dispenser
+public hand sanitizer
+water bottle filling station
+drinking water tap
+public drinking fountain
+street shower
+public clock
+solar powered street clock
+decorative clock
+weather station
+air quality monitoring station
+traffic counting sensor
+pedestrian counter
+parking occupancy sensor
+public announcement display
+temporary event sign
+portable sign
+folding warning sign
+portable traffic light
+roadwork barrier
+temporary fence
+concrete jersey barrier
+bollard chain
+street chain
+pedestrian guardrail
+anti-climb spike
+window security grille
+roller shutter box
+shop shutter motor
+awning motor
+retractable awning
+shade sail
+sun shade
+bus stop timetable case
+route map case
+timetable display
+ticket validator
+ticket reader
+turnstile
+access gate
+security turnstile
+speed bump
+raised crossing
+tactile paving
+tactile warning tile
+tactile direction tile
+metal utility plate
+cobblestone pattern
+paving stone
+decorative paving
+street mosaic
+pavement marker
+survey marker
+geodetic marker
+level marker
+building benchmark
+survey pin
+wall anchor
+metal wall tie
+scupper
+rainwater outlet
+roof drain
+downpipe shoe
+pipe bracket
+cable bracket
+wall bracket
+sign bracket
+banner bracket
+flag bracket
+
+# ARCHITECTURAL ODDITIES
+roof sculpture
+rooftop ornament
+weather vane
+roof finial
+chimney pot
+decorative chimney
+roof access ladder
+fire escape ladder
+external staircase
+spiral staircase
+emergency escape platform
+maintenance platform
+window cleaning anchor
+facade access rail
+facade maintenance cradle
+building expansion joint
+facade joint
+decorative cornice
+stone keystone
+carved stone face
+gargoyle
+rain chain
+decorative downspout
+ornamental drain
+column capital
+column base
+carved capital
+wall relief
+bas relief
+decorative arch
+false window
+blind window
+bricked up window
+round window
+skylight
+roof window
+dormer window
+clerestory window
+glass block window
+stained glass panel
+louvered window
+ventilation window
+air brick
+wall vent
+foundation vent
+basement window
+cellar window
+window well
+window planter
+balcony planter
+balcony screen
+balcony enclosure
+privacy screen
+sunshade screen
+brise soleil
+external blinds
+rolling shutters
+folding shutters
+decorative grille
+wrought iron grille
+security grille
+ornamental fence
+decorative gate
+gate finial
+door knocker
+door viewer
+mail slot
+letter plate
+house number tile
+building name plaque
+memorial plaque
+foundation stone
+cornerstone plaque
+dedication plaque
+historic marker
+public art plaque
+mural detail
+tile mural
+facade mosaic
+decorative keystone
+ornamental bracket
+corbel
+stone corbel
+modillion
+balustrade ornament
+
+# TINY OBJECTS AND VISUAL CURIOSITIES
+padlock
+combination lock
+door closer
+door hinge
+door stop
+door wedge
+doorbell
+doorbell button
+keyhole
+handle
+door handle
+window handle
+window latch
+window lock
+hinge
+bolt
+screw
+rivet
+metal hook
+wall hook
+coat hook
+chain
+chain link
+cable tie
+zip tie
+wire clamp
+pipe clamp
+hose clamp
+metal bracket
+wall anchor
+wall plug
+screw cap
+bolt cap
+reflector
+road stud
+cat's eye road marker
+pavement reflector
+survey prism
+survey target
+paint mark
+spray paint mark
+chalk mark
+sticker cluster
+old sticker
+torn poster
+poster residue
+tape mark
+patch of repaired asphalt
+cracked paving stone
+loose paving stone
+broken tile
+metal patch
+repair plate
+welded patch
+rust stain
+water stain
+paint peel
+wall crack
+crack monitor
+graffiti tag
+small mural
+stencil
+street art sticker
+handwritten notice
+paper label
+warning label
+serial number plate
+manufacturer plate
+inspection sticker
+barcode label
+QR code sign
+small warning light
+reflective strip
+reflective tape
+small mirror
+convex traffic mirror
+security mirror
+drain strainer
+grate insert
+metal ring
+metal cover
+rubber bumper
+wheel stop
+door threshold
+floor threshold
+corner guard
+wall protector
+bollard cap
+post cap
+pole cap
+pipe cap
+end cap
+protective cover
+plastic cover
+weather cover
+rubber seal
+foam seal
+gasket
+caulking seam
+
+# STRANGE, RARE OR HARD-TO-CATEGORIZE THINGS
+unusual rooftop equipment
+unusual wall-mounted object
+unusual street fixture
+unusual utility fixture
+unusual small machine
+unknown mechanical object
+unknown metal object
+unknown plastic object
+unknown electronic object
+odd decorative object
+strange sign
+strange sculpture
+curious street object
+small object attached to a wall
+small object attached to a pole
+hanging object
+suspended object
+object mounted above a doorway
+object mounted under an awning
+object attached to a facade
+object protruding from a building
+object sticking out of a wall
+unusual pipe assembly
+unusual cable assembly
+unusual bracket assembly
+mechanical linkage
+rotating mechanism
+counterweight
+pulley
+winch
+small hoist
+manual crank
+hand wheel
+gear housing
+motor housing
+bearing housing
+access mechanism
+locking mechanism
+spring mechanism
+lever
+hinged cover
+sliding cover
+folding mechanism
+telescopic pole
+retractable post
+small metal hatch
+small service door
+vent cover
+protective cage
+wire cage
+metal enclosure
+plastic enclosure
+weatherproof enclosure
+mysterious box
+mystery object
