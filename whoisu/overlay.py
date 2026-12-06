@@ -409,7 +409,7 @@ def _draw_footer(
 ) -> None:
     height, width = image.shape[:2]
     x, y, pw, ph = _panel(
-        image, (16, height - 46, min(470, width - 32), 30),
+        image, (16, height - 58, min(490, width - 32), 44),
         "SYSTEM STATUS", GREEN, 0.88,
     )
     if pw < 100:
@@ -417,8 +417,8 @@ def _draw_footer(
     people = sum(1 for item in detections if item.family.upper() == "PERSON")
     _text(
         image,
-        f"PROFILE {profile.upper()}   OBJECTS {len(detections):03d}   PEOPLE {people:02d}   SIM LINKS {link_count:02d}",
-        (x + 12, y + 21), 0.29, MUTED,
+        f"PROFILE {profile.upper()}   OBJECTS {len(detections):03d}   PEOPLE {people:02d}   LINKS {link_count:02d}",
+        (x + 12, y + 38), 0.29, MUTED,
     )
 
 
